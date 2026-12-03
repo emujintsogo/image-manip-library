@@ -57,6 +57,16 @@ target_link_libraries(test_image
 include(GoogleTest)
 gtest_discover_tests(test_image)
 
+add_executable(test_numeric
+    tests/test_numeric.cpp
+)
+
+target_link_libraries(test_numeric
+    PRIVATE image-manip image-manip-warnings GTest::gtest_main
+)
+
+gtest_discover_tests(test_numeric)
+
 # Build the I/O demo
 add_executable(demo_io
     tests/demo_io.cpp
