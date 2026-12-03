@@ -4,5 +4,5 @@
 
 class GrayscaleFilter {
     public:
-        Image operator()(const Image& image) const;
+        [[nodiscard]] Image operator()(const Image& image) const;
 };

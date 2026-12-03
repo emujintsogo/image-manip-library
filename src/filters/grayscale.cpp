@@ -4,7 +4,7 @@
 #include <cstdint>
 
 Image GrayscaleFilter::operator()(const Image& image) const {
-    Image output = image;
+    Image output(image.width(), image.height());
 
     std::ranges::transform(
         image.pixels(),
