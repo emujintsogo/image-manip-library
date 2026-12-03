@@ -9,6 +9,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(IMAGE_MANIP_WARNINGS_AS_ERRORS "Treat warnings as errors" OFF)
+option(IMAGE_MANIP_BUILD_BENCHMARKS "Build benchmark suite" OFF)
 
 add_library(image-manip-warnings INTERFACE)
 target_compile_options(image-manip-warnings INTERFACE
@@ -33,51 +34,56 @@ target_include_directories(image-manip PUBLIC include)
 target_include_directories(image-manip SYSTEM PRIVATE external)
 target_link_libraries(image-manip PRIVATE image-manip-warnings)
 
-# GoogleTest
-include(FetchContent)
+include(CTest)
 
-FetchContent_Declare(
-    googletest
-    URL https://github.com/google/googletest/archive/refs/tags/v1.17.0.zip
-)
+if(BUILD_TESTING)
+    # Download and configure GoogleTest
+    include(FetchContent)
 
-FetchContent_MakeAvailable(googletest)
+    FetchContent_Declare(
+        googletest
+        URL https://github.com/google/googletest/archive/refs/tags/v1.17.0.zip
+    )
 
-enable_testing()
-include(GoogleTest)
+    FetchContent_MakeAvailable(googletest)
 
-add_executable(test_image
-    tests/test_image.cpp
-)
+    include(GoogleTest)
 
-target_link_libraries(test_image
-    PRIVATE image-manip image-manip-warnings GTest::gtest_main
-)
+    # Build the tests
+    add_executable(test_image
+        tests/test_image.cpp
+    )
 
-gtest_discover_tests(test_image)
+    target_link_libraries(test_image
+        PRIVATE image-manip image-manip-warnings GTest::gtest_main
+    )
 
-add_executable(test_filters
-    tests/test_filters.cpp
-)
+    gtest_discover_tests(test_image)
 
-target_link_libraries(test_filters
-    PRIVATE image-manip image-manip-warnings GTest::gtest_main
-)
+    add_executable(test_filters
+        tests/test_filters.cpp
+    )
 
-gtest_discover_tests(test_filters)
+    target_link_libraries(test_filters
+        PRIVATE image-manip image-manip-warnings GTest::gtest_main
+    )
 
-add_executable(demo_io
-    tests/demo_io.cpp
-)
+    gtest_discover_tests(test_filters)
 
-target_link_libraries(demo_io
-    PRIVATE image-manip image-manip-warnings
-)
+    # Build the demos
+    add_executable(demo_io
+        tests/demo_io.cpp
+    )
 
-add_executable(demo_grayscale
-    tests/demo_grayscale.cpp
-)
+    target_link_libraries(demo_io
+        PRIVATE image-manip image-manip-warnings
+    )
 
-target_link_libraries(demo_grayscale
-    PRIVATE image-manip image-manip-warnings
-)
+    add_executable(demo_grayscale
+        tests/demo_grayscale.cpp
+    )
+
+    target_link_libraries(demo_grayscale
+        PRIVATE image-manip image-manip-warnings
+    )
+endif()
