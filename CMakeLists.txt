@@ -22,18 +22,18 @@ if(IMAGE_MANIP_WARNINGS_AS_ERRORS)
     )
 endif()
 
-# Build the image library
+# Image manipulation library
 add_library(image-manip
     src/image.cpp
     src/io.cpp
+    src/filters/grayscale.cpp
 )
 
 target_include_directories(image-manip PUBLIC include)
-# Third-party headers (stb) are marked SYSTEM so our strict warnings don't fire on them
 target_include_directories(image-manip SYSTEM PRIVATE external)
 target_link_libraries(image-manip PRIVATE image-manip-warnings)
 
-# Download and configure GoogleTest
+# GoogleTest
 include(FetchContent)
 
 FetchContent_Declare(
@@ -43,8 +43,8 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(googletest)
 
-# Build the tests
 enable_testing()
+include(GoogleTest)
 
 add_executable(test_image
     tests/test_image.cpp
@@ -54,14 +54,30 @@ target_link_libraries(test_image
     PRIVATE image-manip image-manip-warnings GTest::gtest_main
 )
 
-include(GoogleTest)
 gtest_discover_tests(test_image)
 
-# Build the I/O demo
+add_executable(test_filters
+    tests/test_filters.cpp
+)
+
+target_link_libraries(test_filters
+    PRIVATE image-manip image-manip-warnings GTest::gtest_main
+)
+
+gtest_discover_tests(test_filters)
+
 add_executable(demo_io
     tests/demo_io.cpp
 )
 
 target_link_libraries(demo_io
+    PRIVATE image-manip image-manip-warnings
+)
+
+add_executable(demo_grayscale
+    tests/demo_grayscale.cpp
+)
+
+target_link_libraries(demo_grayscale
     PRIVATE image-manip image-manip-warnings
 )
