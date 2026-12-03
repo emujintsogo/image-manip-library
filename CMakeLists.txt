@@ -58,10 +58,10 @@ include(GoogleTest)
 gtest_discover_tests(test_image)
 
 # Build the I/O demo
-add_executable(io_demo
-    tests/io_demo.cpp
+add_executable(demo_io
+    tests/demo_io.cpp
 )
 
-target_link_libraries(io_demo
+target_link_libraries(demo_io
     PRIVATE image-manip image-manip-warnings
 )
