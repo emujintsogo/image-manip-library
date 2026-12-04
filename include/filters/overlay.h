@@ -3,6 +3,12 @@
 #include "image.h"
 
 class ColorOverlayFilter {
-    public:
-        [[nodiscard]] Image operator()(const Image& image, const Pixel& overlay_color, float alpha) const;
+public:
+    ColorOverlayFilter(Pixel color, float alpha);
+
+    [[nodiscard]] Image operator()(const Image& image) const;
+
+private:
+    Pixel overlay_color_;
+    float alpha_;
 };
