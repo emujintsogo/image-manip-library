@@ -77,6 +77,7 @@ set_target_properties(stb_impl PROPERTIES CXX_CLANG_TIDY "" CXX_CPPCHECK "")
 # Image manipulation library
 add_library(image-manip
     src/io.cpp
+    src/filters/overlay.cpp
     $<TARGET_OBJECTS:stb_impl>
 )
 
@@ -182,4 +183,13 @@ if(BUILD_TESTING)
     target_link_libraries(demo_grayscale
         PRIVATE image-manip image_manip_warnings image_manip_options
     )
+
+    add_executable(demo_overlay
+        tests/demo_overlay.cpp
+    )
+
+    target_link_libraries(demo_overlay
+        PRIVATE image-manip image_manip_warnings image_manip_options
+    )
+
 endif()
