@@ -18,7 +18,7 @@
 
 namespace img::detail {
 
-LoadedBytes load_bytes(const std::filesystem::path& path, int desired_channels)
+LoadedBytes load_bytes(const std::filesystem::path &path, int desired_channels)
 {
     if (desired_channels <= 0) {
         throw std::invalid_argument("Desired channel count must be positive");
@@ -30,24 +30,20 @@ LoadedBytes load_bytes(const std::filesystem::path& path, int desired_channels)
     const std::string path_str = path.string();
 
     std::unique_ptr<unsigned char, decltype(&stbi_image_free)> raw(
-        stbi_load(
-            path_str.c_str(),
-            &width,
-            &height,
-            &channels_in_file,
-            desired_channels),
+        stbi_load(path_str.c_str(), &width, &height, &channels_in_file,
+                  desired_channels),
         &stbi_image_free);
 
     if (raw == nullptr) {
-        const char* reason = stbi_failure_reason();
+        const char *reason = stbi_failure_reason();
         throw std::runtime_error(
             "Failed to load image '" + path_str +
             "': " + (reason != nullptr ? reason : "unknown error"));
     }
 
     if (width <= 0 || height <= 0) {
-        throw std::runtime_error(
-            "Loaded image has invalid dimensions: " + path_str);
+        throw std::runtime_error("Loaded image has invalid dimensions: " +
+                                 path_str);
     }
 
     const auto w = static_cast<std::size_t>(width);
@@ -65,12 +61,9 @@ LoadedBytes load_bytes(const std::filesystem::path& path, int desired_channels)
     return LoadedBytes{w, h, std::move(bytes)};
 }
 
-void save_bytes(
-    const std::filesystem::path& path,
-    std::size_t width,
-    std::size_t height,
-    int channels,
-    std::span<const std::uint8_t> bytes)
+void save_bytes(const std::filesystem::path &path, std::size_t width,
+                std::size_t height, int channels,
+                std::span<const std::uint8_t> bytes)
 {
     if (width == 0 || height == 0 || channels <= 0) {
         throw std::invalid_argument(
@@ -92,7 +85,7 @@ void save_bytes(
     }
 
     std::string ext = path.extension().string();
-    for (char& ch : ext) {
+    for (char &ch : ext) {
         ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     }
 
@@ -102,8 +95,8 @@ void save_bytes(
 
     int result = 0;
     if (ext == ".png") {
-        result = stbi_write_png(
-            path_str.c_str(), w, h, channels, bytes.data(), w * channels);
+        result = stbi_write_png(path_str.c_str(), w, h, channels, bytes.data(),
+                                w * channels);
     }
     else if (ext == ".jpg" || ext == ".jpeg") {
         result =
