@@ -60,17 +60,25 @@ endif()
 
 include(cmake/StaticAnalyzers.cmake)
 if(IMAGE_MANIP_ENABLE_CLANG_TIDY)
-    image_manip_enable_clang_tidy(image_manip_options ${IMAGE_MANIP_WARNINGS_AS_ERRORS})
+    # WarningsAsErrors is configured per-tier in .clang-tidy
+    image_manip_enable_clang_tidy(image_manip_options OFF)
 endif()
 if(IMAGE_MANIP_ENABLE_CPPCHECK)
     image_manip_enable_cppcheck(${IMAGE_MANIP_WARNINGS_AS_ERRORS} "")
 endif()
+
+# Third-party stb implementation compiled separately so static analyzers do not lint external C code
+add_library(stb_impl OBJECT src/stb_impl.cpp)
+target_include_directories(stb_impl SYSTEM PRIVATE external)
+target_link_libraries(stb_impl PRIVATE image_manip_options)
+set_target_properties(stb_impl PROPERTIES CXX_CLANG_TIDY "" CXX_CPPCHECK "")
 
 # Image manipulation library
 add_library(image-manip
     src/image.cpp
     src/io.cpp
     src/filters/grayscale.cpp
+    $<TARGET_OBJECTS:stb_impl>
 )
 
 target_include_directories(image-manip PUBLIC include)
