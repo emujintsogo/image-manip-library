@@ -19,6 +19,7 @@ option(IMAGE_MANIP_ENABLE_CLANG_TIDY "Enable clang-tidy static analysis" OFF)
 option(IMAGE_MANIP_ENABLE_CPPCHECK "Enable cppcheck static analysis" OFF)
 
 add_library(image_manip_warnings INTERFACE)
+add_library(image-manip-warnings ALIAS image_manip_warnings)
 add_library(image_manip_options INTERFACE)
 
 include(cmake/CompilerWarnings.cmake)
@@ -112,7 +113,7 @@ if(BUILD_TESTING)
     )
 
     target_link_libraries(test_transform
-        PRIVATE image-manip image-manip-warnings GTest::gtest_main
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
     )
 
     gtest_discover_tests(test_transform)

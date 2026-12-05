@@ -11,8 +11,7 @@
 
 namespace {
 
-template <img::Pixel P>
-P make_pixel(std::size_t id) {
+template <img::Pixel P> P make_pixel(std::size_t id) {
     P pixel{};
     for (std::size_t c = 0; c < P::channels; ++c) {
         pixel[c] = static_cast<typename P::channel_type>(id);
@@ -33,11 +32,9 @@ img::Image<P> image_from_ids(std::size_t width, std::size_t height,
     return image;
 }
 
-template <typename P>
-class FlipTypedTest : public ::testing::Test {};
+template <typename P> class FlipTypedTest : public ::testing::Test {};
 
-using PixelTypes =
-    ::testing::Types<img::Gray, img::RGB, img::RGBA, img::Gray16, img::Rgb32f>;
+using PixelTypes = ::testing::Types<img::Gray, img::RGB, img::RGBA, img::Gray16, img::Rgb32f>;
 TYPED_TEST_SUITE(FlipTypedTest, PixelTypes);
 
 // horizontal flip tests
@@ -121,4 +118,4 @@ TYPED_TEST(FlipTypedTest, VerticalReversesSingleColumn1x5Image) {
     EXPECT_EQ(flip(src), expected);
 }
 
-}
+} // namespace
