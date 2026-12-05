@@ -70,6 +70,16 @@ if(BUILD_TESTING)
 
     gtest_discover_tests(test_numeric)
 
+    add_executable(test_transform
+        tests/test_transform.cpp
+    )
+
+    target_link_libraries(test_transform
+        PRIVATE image-manip image-manip-warnings GTest::gtest_main
+    )
+
+    gtest_discover_tests(test_transform)
+
     add_executable(test_filters
         tests/test_filters.cpp
     )
