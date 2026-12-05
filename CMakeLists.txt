@@ -9,6 +9,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(IMAGE_MANIP_WARNINGS_AS_ERRORS "Treat warnings as errors" OFF)
+option(IMAGE_MANIP_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 
 add_library(image-manip-warnings INTERFACE)
 target_compile_options(image-manip-warnings INTERFACE
@@ -22,6 +23,22 @@ if(IMAGE_MANIP_WARNINGS_AS_ERRORS)
     )
 endif()
 
+add_library(image-manip-sanitizers INTERFACE)
+if(IMAGE_MANIP_ENABLE_SANITIZERS)
+    if(MSVC)
+        message(FATAL_ERROR "IMAGE_MANIP_ENABLE_SANITIZERS is supported on GCC and Clang")
+    endif()
+    target_compile_options(image-manip-sanitizers INTERFACE
+        -fsanitize=address,undefined
+        -fno-omit-frame-pointer
+        -fno-sanitize-recover=all
+        -g
+    )
+    target_link_options(image-manip-sanitizers INTERFACE
+        -fsanitize=address,undefined
+    )
+endif()
+
 # Image manipulation library
 add_library(image-manip
     src/image.cpp
@@ -31,7 +48,7 @@ add_library(image-manip
 
 target_include_directories(image-manip PUBLIC include)
 target_include_directories(image-manip SYSTEM PRIVATE external)
-target_link_libraries(image-manip PRIVATE image-manip-warnings)
+target_link_libraries(image-manip PRIVATE image-manip-warnings image-manip-sanitizers)
 
 # GoogleTest
 include(FetchContent)
@@ -51,7 +68,7 @@ add_executable(test_image
 )
 
 target_link_libraries(test_image
-    PRIVATE image-manip image-manip-warnings GTest::gtest_main
+    PRIVATE image-manip image-manip-warnings image-manip-sanitizers GTest::gtest_main
 )
 
 gtest_discover_tests(test_image)
@@ -61,7 +78,7 @@ add_executable(test_filters
 )
 
 target_link_libraries(test_filters
-    PRIVATE image-manip image-manip-warnings GTest::gtest_main
+    PRIVATE image-manip image-manip-warnings image-manip-sanitizers GTest::gtest_main
 )
 
 gtest_discover_tests(test_filters)
@@ -71,7 +88,7 @@ add_executable(demo_io
 )
 
 target_link_libraries(demo_io
-    PRIVATE image-manip image-manip-warnings
+    PRIVATE image-manip image-manip-warnings image-manip-sanitizers
 )
 
 add_executable(demo_grayscale
@@ -79,5 +96,5 @@ add_executable(demo_grayscale
 )
 
 target_link_libraries(demo_grayscale
-    PRIVATE image-manip image-manip-warnings
+    PRIVATE image-manip image-manip-warnings image-manip-sanitizers
 )

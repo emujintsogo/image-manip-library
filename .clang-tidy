@@ -1,20 +1,32 @@
+# Adapted from cpp-best-practices/cmake_template (Unlicense / Public Domain)
+# https://github.com/cpp-best-practices/cmake_template/blob/main/.clang-tidy
+# yaml-language-server: $schema=https://json.schemastore.org/clang-tidy.json
 ---
-Checks: >
-  -*,
-  bugprone-*,
-  clang-diagnostic-*,
-  cppcoreguidelines-*,
-  modernize-*,
-  performance-*,
-  readability-*,
-  -cppcoreguidelines-avoid-magic-numbers,
-  -modernize-use-designated-initializers,
-  -modernize-use-trailing-return-type,
-  -readability-function-cognitive-complexity,
-  -readability-identifier-length,
-  -readability-magic-numbers,
-  -readability-math-missing-parentheses,
-  -readability-trailing-comma
-
-HeaderFilterRegex: '(include|src|tests)/'
+Checks: "*,
+        -abseil-*,
+        -altera-*,
+        -android-*,
+        -fuchsia-*,
+        -google-*,
+        -llvm*,
+        -modernize-use-trailing-return-type,
+        -zircon-*,
+        -readability-else-after-return,
+        -readability-static-accessed-through-instance,
+        -readability-avoid-const-params-in-decls,
+        -cppcoreguidelines-non-private-member-variables-in-classes,
+        -misc-non-private-member-variables-in-classes,
+        -misc-no-recursion,
+        -misc-use-anonymous-namespace,
+        -misc-use-internal-linkage
+"
+WarningsAsErrors: ''
+HeaderFilterRegex: '(include|src|tests|examples)/'
 ExcludeHeaderFilterRegex: '(_deps|external)/'
+FormatStyle: none
+
+CheckOptions:
+  - key: readability-identifier-length.IgnoredVariableNames
+    value: 'x|y|z'
+  - key: readability-identifier-length.IgnoredParameterNames
+    value: 'x|y|z'
