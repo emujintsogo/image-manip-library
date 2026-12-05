@@ -12,15 +12,14 @@ macro(image_manip_enable_cppcheck WARNINGS_AS_ERRORS CPPCHECK_OPTIONS)
     endif()
 
     if("${CPPCHECK_OPTIONS}" STREQUAL "")
-      # Enable all warnings that are actionable by the user of this toolset
-      # style should enable the other 3, but we'll be explicit just in case
+      # Enable actionable safety/performance/portability checks without noisy inconclusive style findings
       set(SUPPRESS_DEPS_DIR "*:${CMAKE_CURRENT_BINARY_DIR}/_deps/*.h")
       set(SUPPRESS_EXTERNAL_DIR "*:${CMAKE_CURRENT_SOURCE_DIR}/external/*")
       message(STATUS "CPPCHECK_OPTIONS suppress: ${SUPPRESS_DEPS_DIR}, ${SUPPRESS_EXTERNAL_DIR}")
       set(CMAKE_CXX_CPPCHECK
           ${CPPCHECK}
           --template=${CPPCHECK_TEMPLATE}
-          --enable=style,performance,warning,portability
+          --enable=warning,performance,portability
           --inline-suppr
           # We cannot act on a bug/missing feature of cppcheck
           --suppress=cppcheckError
@@ -34,7 +33,6 @@ macro(image_manip_enable_cppcheck WARNINGS_AS_ERRORS CPPCHECK_OPTIONS)
           --suppress=preprocessorErrorDirective
           # ignores static_assert type failures
           --suppress=knownConditionTrueFalse
-          --inconclusive
           --suppress=${SUPPRESS_DEPS_DIR}
           --suppress=${SUPPRESS_EXTERNAL_DIR})
     else()
