@@ -2,17 +2,13 @@
 
 #include "img/image.h"
 #include "img/pixel.h"
+#include "img/types.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <stdexcept>
 
 namespace img {
-
-enum class Axis {
-    Horizontal, // left-to-right: (x, y) -> (width - 1 - x, y)
-    Vertical,   // top-to-bottom: (x, y) -> (x, height - 1 - y)
-};
 
 struct Flip {
     Axis axis;
@@ -22,13 +18,13 @@ struct Flip {
         Image<P> dst = src;
 
         switch (axis) {
-        case Axis::Horizontal:
+        case Axis::horizontal:
             // reverse a row moves the pixel at x to width - 1 - x
             for (std::size_t y = 0; y < dst.height(); ++y) {
                 std::ranges::reverse(dst.row(y));
             }
             return dst;
-        case Axis::Vertical: {
+        case Axis::vertical: {
             // swap row y with row height - 1 - y; an odd middle row stays put
             const std::size_t height = dst.height();
             for (std::size_t y = 0; y < height / 2; ++y) {

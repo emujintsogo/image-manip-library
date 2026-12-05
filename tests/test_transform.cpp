@@ -44,7 +44,7 @@ TYPED_TEST_SUITE(FlipTypedTest, PixelTypes);
 
 TYPED_TEST(FlipTypedTest, HorizontalMirrorsEachRowOf3x2Image) {
     using P = TypeParam;
-    const img::Flip flip{img::Axis::Horizontal};
+    const img::Flip flip{img::Axis::horizontal};
 
     const auto src = image_from_ids<P>(3, 2, {0, 1, 2, 3, 4, 5});
     const auto expected = image_from_ids<P>(3, 2, {2, 1, 0, 5, 4, 3});
@@ -54,7 +54,7 @@ TYPED_TEST(FlipTypedTest, HorizontalMirrorsEachRowOf3x2Image) {
 
 TYPED_TEST(FlipTypedTest, HorizontalLeavesSingleColumn1x5ImageUnchanged) {
     using P = TypeParam;
-    const img::Flip flip{img::Axis::Horizontal};
+    const img::Flip flip{img::Axis::horizontal};
 
     // Edge case: 1-pixel-wide image (its own mirror image)
     const auto src = image_from_ids<P>(1, 5, {0, 1, 2, 3, 4});
@@ -64,7 +64,7 @@ TYPED_TEST(FlipTypedTest, HorizontalLeavesSingleColumn1x5ImageUnchanged) {
 
 TYPED_TEST(FlipTypedTest, HorizontalTwiceRestoresOriginal) {
     using P = TypeParam;
-    const img::Flip flip{img::Axis::Horizontal};
+    const img::Flip flip{img::Axis::horizontal};
 
     const auto wide = image_from_ids<P>(3, 2, {0, 1, 2, 3, 4, 5});
     const auto tall = image_from_ids<P>(1, 5, {0, 1, 2, 3, 4});
@@ -75,7 +75,7 @@ TYPED_TEST(FlipTypedTest, HorizontalTwiceRestoresOriginal) {
 
 TYPED_TEST(FlipTypedTest, HorizontalKeepsEmptyImageEmpty) {
     using P = TypeParam;
-    const img::Flip flip{img::Axis::Horizontal};
+    const img::Flip flip{img::Axis::horizontal};
 
     EXPECT_TRUE(flip(img::Image<P>{}).empty());
 }
@@ -84,7 +84,7 @@ TYPED_TEST(FlipTypedTest, HorizontalKeepsEmptyImageEmpty) {
 
 TYPED_TEST(FlipTypedTest, VerticalSwapsRowsOf3x2Image) {
     using P = TypeParam;
-    const img::Flip flip{img::Axis::Vertical};
+    const img::Flip flip{img::Axis::vertical};
 
     const auto src = image_from_ids<P>(3, 2, {0, 1, 2, 3, 4, 5});
     const auto expected = image_from_ids<P>(3, 2, {3, 4, 5, 0, 1, 2});
@@ -94,7 +94,7 @@ TYPED_TEST(FlipTypedTest, VerticalSwapsRowsOf3x2Image) {
 
 TYPED_TEST(FlipTypedTest, VerticalTwiceRestoresOriginal) {
     using P = TypeParam;
-    const img::Flip flip{img::Axis::Vertical};
+    const img::Flip flip{img::Axis::vertical};
 
     const auto wide = image_from_ids<P>(3, 2, {0, 1, 2, 3, 4, 5});
     const auto tall = image_from_ids<P>(1, 5, {0, 1, 2, 3, 4});
@@ -105,14 +105,14 @@ TYPED_TEST(FlipTypedTest, VerticalTwiceRestoresOriginal) {
 
 TYPED_TEST(FlipTypedTest, VerticalKeepsEmptyImageEmpty) {
     using P = TypeParam;
-    const img::Flip flip{img::Axis::Vertical};
+    const img::Flip flip{img::Axis::vertical};
 
     EXPECT_TRUE(flip(img::Image<P>{}).empty());
 }
 
 TYPED_TEST(FlipTypedTest, VerticalReversesSingleColumn1x5Image) {
     using P = TypeParam;
-    const img::Flip flip{img::Axis::Vertical};
+    const img::Flip flip{img::Axis::vertical};
 
     // Edge case: odd height, so the middle pixel (id 2) stays in place
     const auto src = image_from_ids<P>(1, 5, {0, 1, 2, 3, 4});
