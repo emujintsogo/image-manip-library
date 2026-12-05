@@ -17,8 +17,7 @@ int main() {
         save_image(image, "examples/output.jpg");
 
         std::cout << "Image saved to examples/output.jpg\n";
-    }
-    catch (const std::exception& e) {
+    } catch (const std::exception& e) {
         std::cerr << "Error: " << e.what() << '\n';
         return 1;
     }

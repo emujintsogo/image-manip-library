@@ -75,71 +75,36 @@ struct PaddedPixel {
     bool operator==(const PaddedPixel&) const = default;
 };
 
-static_assert(sizeof(PaddedPixel) >
-              PaddedPixel::channels * sizeof(PaddedPixel::channel_type));
+static_assert(sizeof(PaddedPixel) > PaddedPixel::channels * sizeof(PaddedPixel::channel_type));
 static_assert(!img::Pixel<PaddedPixel>);
 
-template <typename P>
-P make_sample_pixel();
+template <typename P> P make_sample_pixel();
 
-template <>
-img::Gray make_sample_pixel<img::Gray>() {
-    return img::Gray{42};
-}
+template <> img::Gray make_sample_pixel<img::Gray>() { return img::Gray{42}; }
 
-template <>
-img::RGB make_sample_pixel<img::RGB>() {
-    return img::RGB{10, 20, 30};
-}
+template <> img::RGB make_sample_pixel<img::RGB>() { return img::RGB{10, 20, 30}; }
 
-template <>
-img::RGBA make_sample_pixel<img::RGBA>() {
-    return img::RGBA{10, 20, 30, 128};
-}
+template <> img::RGBA make_sample_pixel<img::RGBA>() { return img::RGBA{10, 20, 30, 128}; }
 
-template <>
-img::Gray16 make_sample_pixel<img::Gray16>() {
-    return img::Gray16{1000};
-}
+template <> img::Gray16 make_sample_pixel<img::Gray16>() { return img::Gray16{1000}; }
 
-template <>
-img::Rgb32f make_sample_pixel<img::Rgb32f>() {
-    return img::Rgb32f{0.25F, 0.5F, 0.75F};
-}
+template <> img::Rgb32f make_sample_pixel<img::Rgb32f>() { return img::Rgb32f{0.25F, 0.5F, 0.75F}; }
 
-template <typename P>
-P make_alt_pixel();
+template <typename P> P make_alt_pixel();
 
-template <>
-img::Gray make_alt_pixel<img::Gray>() {
-    return img::Gray{200};
-}
+template <> img::Gray make_alt_pixel<img::Gray>() { return img::Gray{200}; }
 
-template <>
-img::RGB make_alt_pixel<img::RGB>() {
-    return img::RGB{255, 128, 64};
-}
+template <> img::RGB make_alt_pixel<img::RGB>() { return img::RGB{255, 128, 64}; }
 
-template <>
-img::RGBA make_alt_pixel<img::RGBA>() {
-    return img::RGBA{255, 128, 64, 32};
-}
+template <> img::RGBA make_alt_pixel<img::RGBA>() { return img::RGBA{255, 128, 64, 32}; }
 
-template <>
-img::Gray16 make_alt_pixel<img::Gray16>() {
-    return img::Gray16{65000};
-}
+template <> img::Gray16 make_alt_pixel<img::Gray16>() { return img::Gray16{65000}; }
 
-template <>
-img::Rgb32f make_alt_pixel<img::Rgb32f>() {
-    return img::Rgb32f{1.0F, 0.0F, 0.5F};
-}
+template <> img::Rgb32f make_alt_pixel<img::Rgb32f>() { return img::Rgb32f{1.0F, 0.0F, 0.5F}; }
 
-template <typename P>
-class ImageTypedTest : public ::testing::Test {};
+template <typename P> class ImageTypedTest : public ::testing::Test {};
 
-using PixelTypes =
-    ::testing::Types<img::Gray, img::RGB, img::RGBA, img::Gray16, img::Rgb32f>;
+using PixelTypes = ::testing::Types<img::Gray, img::RGB, img::RGBA, img::Gray16, img::Rgb32f>;
 TYPED_TEST_SUITE(ImageTypedTest, PixelTypes);
 
 TYPED_TEST(ImageTypedTest, DefaultConstructedIsEmpty) {
@@ -253,10 +218,8 @@ TYPED_TEST(ImageTypedTest, OverflowDimensionsThrow) {
     using P = TypeParam;
     constexpr std::size_t max_sz = std::numeric_limits<std::size_t>::max();
 
-    EXPECT_THROW(static_cast<void>(img::Image<P>(max_sz, 2)),
-                 std::length_error);
-    EXPECT_THROW(static_cast<void>(img::Image<P>(2, max_sz)),
-                 std::length_error);
+    EXPECT_THROW(static_cast<void>(img::Image<P>(max_sz, 2)), std::length_error);
+    EXPECT_THROW(static_cast<void>(img::Image<P>(2, max_sz)), std::length_error);
 }
 
 TYPED_TEST(ImageTypedTest, OutOfBoundsThrows) {
@@ -280,11 +243,11 @@ TEST(ImageMoveTest, MoveConstructionPreservesMovedFromInvariant) {
 
     auto dst = std::move(src);
 
-    EXPECT_TRUE(src.empty()); // NOLINT(bugprone-use-after-move)
-    EXPECT_EQ(src.width(), 0U); // NOLINT(bugprone-use-after-move)
+    EXPECT_TRUE(src.empty());    // NOLINT(bugprone-use-after-move)
+    EXPECT_EQ(src.width(), 0U);  // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
     EXPECT_EQ(src.height(), 0U); // NOLINT(bugprone-use-after-move)
-    EXPECT_EQ(src.size(), 0U); // NOLINT(bugprone-use-after-move)
-    EXPECT_EQ(src, img::Image<img::RGB>{}); // NOLINT(bugprone-use-after-move)
+    EXPECT_EQ(src.size(), 0U);   // NOLINT(bugprone-use-after-move)
+    EXPECT_EQ(src, img::Image<img::RGB>{});       // NOLINT(bugprone-use-after-move)
     EXPECT_THROW(static_cast<void>(src.at(0, 0)), // NOLINT(bugprone-use-after-move)
                  std::out_of_range);
 
@@ -302,11 +265,11 @@ TEST(ImageMoveTest, MoveAssignmentPreservesMovedFromInvariant) {
     img::Image<img::RGB> dst(2, 2, img::RGB{1, 2, 3});
     dst = std::move(src);
 
-    EXPECT_TRUE(src.empty()); // NOLINT(bugprone-use-after-move)
-    EXPECT_EQ(src.width(), 0U); // NOLINT(bugprone-use-after-move)
+    EXPECT_TRUE(src.empty());    // NOLINT(bugprone-use-after-move)
+    EXPECT_EQ(src.width(), 0U);  // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
     EXPECT_EQ(src.height(), 0U); // NOLINT(bugprone-use-after-move)
-    EXPECT_EQ(src.size(), 0U); // NOLINT(bugprone-use-after-move)
-    EXPECT_EQ(src, img::Image<img::RGB>{}); // NOLINT(bugprone-use-after-move)
+    EXPECT_EQ(src.size(), 0U);   // NOLINT(bugprone-use-after-move)
+    EXPECT_EQ(src, img::Image<img::RGB>{});       // NOLINT(bugprone-use-after-move)
     EXPECT_THROW(static_cast<void>(src.at(0, 0)), // NOLINT(bugprone-use-after-move)
                  std::out_of_range);
 
