@@ -40,6 +40,8 @@ using PixelTypes =
     ::testing::Types<img::Gray, img::RGB, img::RGBA, img::Gray16, img::Rgb32f>;
 TYPED_TEST_SUITE(FlipTypedTest, PixelTypes);
 
+// horizontal flip tests
+
 TYPED_TEST(FlipTypedTest, HorizontalMirrorsEachRowOf3x2Image) {
     using P = TypeParam;
     const img::Flip flip{img::Axis::Horizontal};
@@ -74,6 +76,36 @@ TYPED_TEST(FlipTypedTest, HorizontalTwiceRestoresOriginal) {
 TYPED_TEST(FlipTypedTest, HorizontalKeepsEmptyImageEmpty) {
     using P = TypeParam;
     const img::Flip flip{img::Axis::Horizontal};
+
+    EXPECT_TRUE(flip(img::Image<P>{}).empty());
+}
+
+// vertical flip tests
+
+TYPED_TEST(FlipTypedTest, VerticalSwapsRowsOf3x2Image) {
+    using P = TypeParam;
+    const img::Flip flip{img::Axis::Vertical};
+
+    const auto src = image_from_ids<P>(3, 2, {0, 1, 2, 3, 4, 5});
+    const auto expected = image_from_ids<P>(3, 2, {3, 4, 5, 0, 1, 2});
+
+    EXPECT_EQ(flip(src), expected);
+}
+
+TYPED_TEST(FlipTypedTest, VerticalTwiceRestoresOriginal) {
+    using P = TypeParam;
+    const img::Flip flip{img::Axis::Vertical};
+
+    const auto wide = image_from_ids<P>(3, 2, {0, 1, 2, 3, 4, 5});
+    const auto tall = image_from_ids<P>(1, 5, {0, 1, 2, 3, 4});
+
+    EXPECT_EQ(flip(flip(wide)), wide);
+    EXPECT_EQ(flip(flip(tall)), tall);
+}
+
+TYPED_TEST(FlipTypedTest, VerticalKeepsEmptyImageEmpty) {
+    using P = TypeParam;
+    const img::Flip flip{img::Axis::Vertical};
 
     EXPECT_TRUE(flip(img::Image<P>{}).empty());
 }
