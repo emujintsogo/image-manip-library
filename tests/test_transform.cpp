@@ -110,4 +110,15 @@ TYPED_TEST(FlipTypedTest, VerticalKeepsEmptyImageEmpty) {
     EXPECT_TRUE(flip(img::Image<P>{}).empty());
 }
 
+TYPED_TEST(FlipTypedTest, VerticalReversesSingleColumn1x5Image) {
+    using P = TypeParam;
+    const img::Flip flip{img::Axis::Vertical};
+
+    // Edge case: odd height, so the middle pixel (id 2) stays in place
+    const auto src = image_from_ids<P>(1, 5, {0, 1, 2, 3, 4});
+    const auto expected = image_from_ids<P>(1, 5, {4, 3, 2, 1, 0});
+
+    EXPECT_EQ(flip(src), expected);
+}
+
 }
