@@ -11,7 +11,7 @@
 namespace img {
 
 struct Flip {
-    Axis axis;
+    Axis axis{Axis::horizontal};
 
     template <Pixel P> [[nodiscard]] Image<P> operator()(const Image<P>& src) const {
         Image<P> dst = src;
@@ -38,7 +38,7 @@ struct Flip {
 };
 
 struct Rotate90 {
-    Direction dir;
+    Direction dir{Direction::clockwise};
 
     template <Pixel P> [[nodiscard]] Image<P> operator()(const Image<P>& src) const {
         const std::size_t w = src.width();

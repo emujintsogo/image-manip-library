@@ -227,8 +227,8 @@ TEST(Rotate90Test, InvalidDirectionThrowsInvalidArgument) {
     // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
     const img::Rotate90 invalid{static_cast<img::Direction>(99)};
     EXPECT_THROW(static_cast<void>(invalid(img::Image<img::RGB>{})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(invalid(image_from_ids<img::RGB>(2, 2, {0, 1, 2, 3}))),
-                 std::invalid_argument);
+    const auto src = image_from_ids<img::RGB>(2, 2, {0, 1, 2, 3});
+    EXPECT_THROW(static_cast<void>(invalid(src)), std::invalid_argument);
 }
 
 } // namespace
