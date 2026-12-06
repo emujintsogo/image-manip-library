@@ -134,4 +134,49 @@ TEST(PipelineTestTypes, SampleOpsAndFiltersWork)
               (img::Image<img::Gray>(2, 1, img::Gray{60})));
 }
 
+// transform_pixels
+
+// 2x1 image with two different pixels
+img::Image<img::RGB> two_pixels()
+{
+    img::Image<img::RGB> image(2, 1);
+    image(0, 0) = img::RGB{0, 100, 255};
+    image(1, 0) = img::RGB{30, 60, 90};
+    return image;
+}
+
+TEST(TransformPixelsTest, AppliesOpToEveryPixel)
+{
+    img::Image<img::RGB> expected(2, 1);
+    expected(0, 0) = img::RGB{255, 155, 0};
+    expected(1, 0) = img::RGB{225, 195, 165};
+
+    EXPECT_EQ(img::transform_pixels(two_pixels(), Invert{}), expected);
+}
+
+TEST(TransformPixelsTest, KeepsDimensions)
+{
+    const auto result =
+        img::transform_pixels(img::Image<img::RGB>(3, 2), Invert{});
+
+    EXPECT_EQ(result.width(), 3U);
+    EXPECT_EQ(result.height(), 2U);
+}
+
+TEST(TransformPixelsTest, ChangesPixelTypeRgbToGray)
+{
+    // (0 + 100 + 255) / 3 = 118 and (30 + 60 + 90) / 3 = 60
+    img::Image<img::Gray> expected(2, 1);
+    expected(0, 0) = img::Gray{118};
+    expected(1, 0) = img::Gray{60};
+
+    EXPECT_EQ(img::transform_pixels(two_pixels(), ToGray{}), expected);
+}
+
+TEST(TransformPixelsTest, EmptyImageStaysEmpty)
+{
+    EXPECT_TRUE(
+        img::transform_pixels(img::Image<img::RGB>{}, ToGray{}).empty());
+}
+
 }
