@@ -19,8 +19,7 @@ namespace {
 std::size_t allocation_count = 0;
 }
 
-void* operator new(std::size_t size)
-{
+void* operator new(std::size_t size) {
     ++allocation_count;
     if (void* p = std::malloc(size == 0 ? 1 : size)) {
         return p;
@@ -28,15 +27,9 @@ void* operator new(std::size_t size)
     throw std::bad_alloc{};
 }
 
-void operator delete(void* p) noexcept
-{
-    std::free(p);
-}
+void operator delete(void* p) noexcept { std::free(p); }
 
-void operator delete(void* p, std::size_t) noexcept
-{
-    std::free(p);
-}
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 namespace {
 
@@ -44,47 +37,36 @@ namespace {
 
 // RGB -> RGB
 struct Invert {
-    img::RGB operator()(const img::RGB& p) const
-    {
-        return {static_cast<std::uint8_t>(255 - p.r()),
-                static_cast<std::uint8_t>(255 - p.g()),
+    img::RGB operator()(const img::RGB& p) const {
+        return {static_cast<std::uint8_t>(255 - p.r()), static_cast<std::uint8_t>(255 - p.g()),
                 static_cast<std::uint8_t>(255 - p.b())};
     }
 };
 
 // RGB -> Gray (changes the pixel type)
 struct ToGray {
-    img::Gray operator()(const img::RGB& p) const
-    {
-        return img::Gray{
-            static_cast<std::uint8_t>((p.r() + p.g() + p.b()) / 3)};
+    img::Gray operator()(const img::RGB& p) const {
+        return img::Gray{static_cast<std::uint8_t>((p.r() + p.g() + p.b()) / 3)};
     }
 };
 
 // any pixel type -> same pixel type
 struct Identity {
-    template <img::Pixel P>
-    P operator()(const P& p) const
-    {
-        return p;
-    }
+    template <img::Pixel P> P operator()(const P& p) const { return p; }
 };
 
 // image filters
 
 // any Image<P> -> Image<P>
 struct IdentityFilter {
-    template <img::Pixel P>
-    img::Image<P> operator()(const img::Image<P>& image) const
-    {
+    template <img::Pixel P> img::Image<P> operator()(const img::Image<P>& image) const {
         return image;
     }
 };
 
 // Image<RGB> -> Image<Gray> (changes the pixel type)
 struct ToGrayImage {
-    img::Image<img::Gray> operator()(const img::Image<img::RGB>& image) const
-    {
+    img::Image<img::Gray> operator()(const img::Image<img::RGB>& image) const {
         if (image.empty()) {
             return {};
         }
@@ -133,11 +115,11 @@ static_assert(img::PointOp<Identity, img::Gray>);
 static_assert(img::PointOp<Identity, img::RGBA>);
 static_assert(img::PointOp<Identity, img::Rgb32f>);
 
-static_assert(!img::PointOp<ToGray, img::Gray>);     // wrong input pixel
-static_assert(!img::PointOp<ReturnsInt, img::RGB>);  // result is not a pixel
+static_assert(!img::PointOp<ToGray, img::Gray>);    // wrong input pixel
+static_assert(!img::PointOp<ReturnsInt, img::RGB>); // result is not a pixel
 static_assert(!img::PointOp<NeedsMutablePixel, img::RGB>);
 static_assert(!img::PointOp<NonConstCall, img::RGB>);
-static_assert(!img::PointOp<Identity, int>);         // input is not a pixel
+static_assert(!img::PointOp<Identity, int>);            // input is not a pixel
 static_assert(!img::PointOp<IdentityFilter, img::RGB>); // a filter, not an op
 static_assert(!img::PointOp<int, img::RGB>);
 
@@ -149,35 +131,31 @@ static_assert(img::ImageFilter<ToGrayImage, img::RGB>);
 
 static_assert(!img::ImageFilter<ToGrayImage, img::Gray>); // wrong input
 static_assert(!img::ImageFilter<FilterReturnsInt, img::RGB>);
-static_assert(!img::ImageFilter<Invert, img::RGB>);       // an op, not a filter
+static_assert(!img::ImageFilter<Invert, img::RGB>); // an op, not a filter
 static_assert(!img::ImageFilter<IdentityFilter, int>);
 static_assert(!img::ImageFilter<int, img::RGB>);
 
-TEST(PipelineTestTypes, SampleOpsAndFiltersWork)
-{
+TEST(PipelineTestTypes, SampleOpsAndFiltersWork) {
     EXPECT_EQ(Invert{}(img::RGB{0, 100, 255}), (img::RGB{255, 155, 0}));
     EXPECT_EQ(ToGray{}(img::RGB{30, 60, 90}), img::Gray{60});
     EXPECT_EQ(Identity{}(img::Gray{7}), img::Gray{7});
 
     const img::Image<img::RGB> image(2, 1, img::RGB{30, 60, 90});
     EXPECT_EQ(IdentityFilter{}(image), image);
-    EXPECT_EQ(ToGrayImage{}(image),
-              (img::Image<img::Gray>(2, 1, img::Gray{60})));
+    EXPECT_EQ(ToGrayImage{}(image), (img::Image<img::Gray>(2, 1, img::Gray{60})));
 }
 
 // transform_pixels
 
 // 2x1 image with two different pixels
-img::Image<img::RGB> two_pixels()
-{
+img::Image<img::RGB> two_pixels() {
     img::Image<img::RGB> image(2, 1);
     image(0, 0) = img::RGB{0, 100, 255};
     image(1, 0) = img::RGB{30, 60, 90};
     return image;
 }
 
-TEST(TransformPixelsTest, AppliesOpToEveryPixel)
-{
+TEST(TransformPixelsTest, AppliesOpToEveryPixel) {
     img::Image<img::RGB> expected(2, 1);
     expected(0, 0) = img::RGB{255, 155, 0};
     expected(1, 0) = img::RGB{225, 195, 165};
@@ -185,17 +163,14 @@ TEST(TransformPixelsTest, AppliesOpToEveryPixel)
     EXPECT_EQ(img::transform_pixels(two_pixels(), Invert{}), expected);
 }
 
-TEST(TransformPixelsTest, KeepsDimensions)
-{
-    const auto result =
-        img::transform_pixels(img::Image<img::RGB>(3, 2), Invert{});
+TEST(TransformPixelsTest, KeepsDimensions) {
+    const auto result = img::transform_pixels(img::Image<img::RGB>(3, 2), Invert{});
 
     EXPECT_EQ(result.width(), 3U);
     EXPECT_EQ(result.height(), 2U);
 }
 
-TEST(TransformPixelsTest, ChangesPixelTypeRgbToGray)
-{
+TEST(TransformPixelsTest, ChangesPixelTypeRgbToGray) {
     // (0 + 100 + 255) / 3 = 118 and (30 + 60 + 90) / 3 = 60
     img::Image<img::Gray> expected(2, 1);
     expected(0, 0) = img::Gray{118};
@@ -204,10 +179,8 @@ TEST(TransformPixelsTest, ChangesPixelTypeRgbToGray)
     EXPECT_EQ(img::transform_pixels(two_pixels(), ToGray{}), expected);
 }
 
-TEST(TransformPixelsTest, EmptyImageStaysEmpty)
-{
-    EXPECT_TRUE(
-        img::transform_pixels(img::Image<img::RGB>{}, ToGray{}).empty());
+TEST(TransformPixelsTest, EmptyImageStaysEmpty) {
+    EXPECT_TRUE(img::transform_pixels(img::Image<img::RGB>{}, ToGray{}).empty());
 }
 
 // image | op
@@ -225,21 +198,17 @@ static_assert(!Pipeable<img::Image<img::RGB>, ReturnsInt>);
 static_assert(!Pipeable<img::Image<img::RGB>, NonConstCall>);
 
 // the result has the op's output pixel type
-static_assert(std::same_as<decltype(img::Image<img::RGB>{} | ToGray{}),
-                           img::Image<img::Gray>>);
-static_assert(std::same_as<decltype(img::Image<img::RGB>{} | Invert{}),
-                           img::Image<img::RGB>>);
+static_assert(std::same_as<decltype(img::Image<img::RGB>{} | ToGray{}), img::Image<img::Gray>>);
+static_assert(std::same_as<decltype(img::Image<img::RGB>{} | Invert{}), img::Image<img::RGB>>);
 
-TEST(PipeOpTest, MatchesTransformPixels)
-{
+TEST(PipeOpTest, MatchesTransformPixels) {
     const auto image = two_pixels();
 
     EXPECT_EQ(image | Invert{}, img::transform_pixels(image, Invert{}));
     EXPECT_EQ(image | ToGray{}, img::transform_pixels(image, ToGray{}));
 }
 
-TEST(PipeOpTest, ChainsOps)
-{
+TEST(PipeOpTest, ChainsOps) {
     // inverted pixels are (255, 155, 0) and (225, 195, 165),
     // so gray is 410 / 3 = 136 and 585 / 3 = 195
     img::Image<img::Gray> expected(2, 1);
@@ -249,8 +218,7 @@ TEST(PipeOpTest, ChainsOps)
     EXPECT_EQ(two_pixels() | Invert{} | ToGray{}, expected);
 }
 
-TEST(PipeOpTest, WorksForOtherPixelTypes)
-{
+TEST(PipeOpTest, WorksForOtherPixelTypes) {
     const img::Image<img::Gray16> image(3, 2, img::Gray16{1000});
 
     EXPECT_EQ(image | Identity{}, image);
@@ -266,21 +234,18 @@ static_assert(!Pipeable<img::Image<img::Gray>, ToGrayImage>); // wrong input
 static_assert(!Pipeable<img::Image<img::RGB>, FilterReturnsInt>);
 
 // the result has the filter's output image type
-static_assert(std::same_as<decltype(img::Image<img::RGB>{} | ToGrayImage{}),
-                           img::Image<img::Gray>>);
-static_assert(std::same_as<decltype(img::Image<img::RGB>{} |
-                                    img::Flip{img::Axis::horizontal}),
+static_assert(
+    std::same_as<decltype(img::Image<img::RGB>{} | ToGrayImage{}), img::Image<img::Gray>>);
+static_assert(std::same_as<decltype(img::Image<img::RGB>{} | img::Flip{img::Axis::horizontal}),
                            img::Image<img::RGB>>);
 
-TEST(PipeFilterTest, AppliesFilter)
-{
+TEST(PipeFilterTest, AppliesFilter) {
     const auto image = two_pixels();
 
     EXPECT_EQ(image | IdentityFilter{}, image);
 }
 
-TEST(PipeFilterTest, ChangesPixelTypeRgbToGray)
-{
+TEST(PipeFilterTest, ChangesPixelTypeRgbToGray) {
     img::Image<img::Gray> expected(2, 1);
     expected(0, 0) = img::Gray{118};
     expected(1, 0) = img::Gray{60};
@@ -288,8 +253,7 @@ TEST(PipeFilterTest, ChangesPixelTypeRgbToGray)
     EXPECT_EQ(two_pixels() | ToGrayImage{}, expected);
 }
 
-TEST(PipeFilterTest, WorksWithFlip)
-{
+TEST(PipeFilterTest, WorksWithFlip) {
     // flipping a 2x1 image swaps its two pixels
     img::Image<img::RGB> expected(2, 1);
     expected(0, 0) = img::RGB{30, 60, 90};
@@ -298,19 +262,16 @@ TEST(PipeFilterTest, WorksWithFlip)
     EXPECT_EQ(two_pixels() | img::Flip{img::Axis::horizontal}, expected);
 }
 
-TEST(PipeFilterTest, ChainsFiltersAndOps)
-{
+TEST(PipeFilterTest, ChainsFiltersAndOps) {
     // after the flip, gray is 60 then 118
     img::Image<img::Gray> expected(2, 1);
     expected(0, 0) = img::Gray{60};
     expected(1, 0) = img::Gray{118};
 
-    EXPECT_EQ(two_pixels() | img::Flip{img::Axis::horizontal} | ToGray{},
-              expected);
+    EXPECT_EQ(two_pixels() | img::Flip{img::Axis::horizontal} | ToGray{}, expected);
 }
 
-TEST(PipeFilterTest, GenericLambdaIsTreatedAsPointOp)
-{
+TEST(PipeFilterTest, GenericLambdaIsTreatedAsPointOp) {
     // q[0] works on a pixel but not on an image, so this only compiles if
     // the lambda is never tried as a filter
     const auto clear_first_channel = [](const auto& p) {
@@ -354,24 +315,20 @@ static_assert(!Fusable<img::RGB, img::RGB>);
 static_assert(!Fusable<img::Axis, img::Axis>);
 static_assert(!Fusable<Invert, img::Image<img::RGB>>);
 
-TEST(FusedPointOpTest, AppliesFirstOpThenSecond)
-{
+TEST(FusedPointOpTest, AppliesFirstOpThenSecond) {
     const auto invert_then_gray = Invert{} | ToGray{};
 
     // inverted (0, 100, 255) is (255, 155, 0), and 410 / 3 = 136
     EXPECT_EQ(invert_then_gray(img::RGB{0, 100, 255}), img::Gray{136});
 }
 
-TEST(FusedPointOpTest, SamePixelsAsChainingOps)
-{
+TEST(FusedPointOpTest, SamePixelsAsChainingOps) {
     const auto image = two_pixels();
 
-    EXPECT_EQ(image | (Invert{} | ToGray{} | Identity{}),
-              image | Invert{} | ToGray{} | Identity{});
+    EXPECT_EQ(image | (Invert{} | ToGray{} | Identity{}), image | Invert{} | ToGray{} | Identity{});
 }
 
-TEST(FusedPointOpTest, AllocatesOneOutputImage)
-{
+TEST(FusedPointOpTest, AllocatesOneOutputImage) {
     const auto image = two_pixels();
     const auto fused = Invert{} | ToGray{} | Identity{};
 
@@ -388,9 +345,8 @@ TEST(FusedPointOpTest, AllocatesOneOutputImage)
     EXPECT_EQ(chained_allocations, 3U); // one image per op
 }
 
-TEST(FusedPointOpTest, EmptyImageStaysEmpty)
-{
+TEST(FusedPointOpTest, EmptyImageStaysEmpty) {
     EXPECT_TRUE((img::Image<img::RGB>{} | (Invert{} | ToGray{})).empty());
 }
 
-}
+} // namespace
