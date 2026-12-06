@@ -2,6 +2,7 @@
 #include "img/pipeline.h"
 #include "img/pixel.h"
 
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -177,6 +178,52 @@ TEST(TransformPixelsTest, EmptyImageStaysEmpty)
 {
     EXPECT_TRUE(
         img::transform_pixels(img::Image<img::RGB>{}, ToGray{}).empty());
+}
+
+// image | op
+
+// true when `image | op` compiles
+template <typename I, typename Op>
+concept Pipeable = requires(const I& image, const Op& op) { image | op; };
+
+static_assert(Pipeable<img::Image<img::RGB>, Invert>);
+static_assert(Pipeable<img::Image<img::RGB>, ToGray>);
+static_assert(Pipeable<img::Image<img::Gray16>, Identity>);
+
+static_assert(!Pipeable<img::Image<img::Gray>, ToGray>); // wrong input pixel
+static_assert(!Pipeable<img::Image<img::RGB>, ReturnsInt>);
+static_assert(!Pipeable<img::Image<img::RGB>, NonConstCall>);
+
+// the result has the op's output pixel type
+static_assert(std::same_as<decltype(img::Image<img::RGB>{} | ToGray{}),
+                           img::Image<img::Gray>>);
+static_assert(std::same_as<decltype(img::Image<img::RGB>{} | Invert{}),
+                           img::Image<img::RGB>>);
+
+TEST(PipeOpTest, MatchesTransformPixels)
+{
+    const auto image = two_pixels();
+
+    EXPECT_EQ(image | Invert{}, img::transform_pixels(image, Invert{}));
+    EXPECT_EQ(image | ToGray{}, img::transform_pixels(image, ToGray{}));
+}
+
+TEST(PipeOpTest, ChainsOps)
+{
+    // inverted pixels are (255, 155, 0) and (225, 195, 165),
+    // so gray is 410 / 3 = 136 and 585 / 3 = 195
+    img::Image<img::Gray> expected(2, 1);
+    expected(0, 0) = img::Gray{136};
+    expected(1, 0) = img::Gray{195};
+
+    EXPECT_EQ(two_pixels() | Invert{} | ToGray{}, expected);
+}
+
+TEST(PipeOpTest, WorksForOtherPixelTypes)
+{
+    const img::Image<img::Gray16> image(3, 2, img::Gray16{1000});
+
+    EXPECT_EQ(image | Identity{}, image);
 }
 
 }
