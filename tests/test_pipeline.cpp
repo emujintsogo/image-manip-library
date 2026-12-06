@@ -16,9 +16,12 @@
 // counts heap allocations, so a test can check how many images an
 // expression creates
 namespace {
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 std::size_t allocation_count = 0;
-}
+} // namespace
 
+// a replacement operator new has to allocate raw memory itself
+// NOLINTBEGIN(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
 void* operator new(std::size_t size) {
     ++allocation_count;
     if (void* p = std::malloc(size == 0 ? 1 : size)) {
@@ -29,7 +32,8 @@ void* operator new(std::size_t size) {
 
 void operator delete(void* p) noexcept { std::free(p); }
 
-void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t /*size*/) noexcept { std::free(p); }
+// NOLINTEND(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
 
 namespace {
 
