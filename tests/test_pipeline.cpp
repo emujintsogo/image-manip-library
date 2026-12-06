@@ -1,6 +1,8 @@
+#include "img/filters/transform.h"
 #include "img/image.h"
 #include "img/pipeline.h"
 #include "img/pixel.h"
+#include "img/types.h"
 
 #include <concepts>
 #include <cstddef>
@@ -225,6 +227,76 @@ TEST(PipeOpTest, WorksForOtherPixelTypes)
     const img::Image<img::Gray16> image(3, 2, img::Gray16{1000});
 
     EXPECT_EQ(image | Identity{}, image);
+}
+
+// image | filter
+
+static_assert(Pipeable<img::Image<img::RGB>, IdentityFilter>);
+static_assert(Pipeable<img::Image<img::RGB>, ToGrayImage>);
+static_assert(Pipeable<img::Image<img::Gray16>, img::Flip>);
+
+static_assert(!Pipeable<img::Image<img::Gray>, ToGrayImage>); // wrong input
+static_assert(!Pipeable<img::Image<img::RGB>, FilterReturnsInt>);
+
+// the result has the filter's output image type
+static_assert(std::same_as<decltype(img::Image<img::RGB>{} | ToGrayImage{}),
+                           img::Image<img::Gray>>);
+static_assert(std::same_as<decltype(img::Image<img::RGB>{} |
+                                    img::Flip{img::Axis::horizontal}),
+                           img::Image<img::RGB>>);
+
+TEST(PipeFilterTest, AppliesFilter)
+{
+    const auto image = two_pixels();
+
+    EXPECT_EQ(image | IdentityFilter{}, image);
+}
+
+TEST(PipeFilterTest, ChangesPixelTypeRgbToGray)
+{
+    img::Image<img::Gray> expected(2, 1);
+    expected(0, 0) = img::Gray{118};
+    expected(1, 0) = img::Gray{60};
+
+    EXPECT_EQ(two_pixels() | ToGrayImage{}, expected);
+}
+
+TEST(PipeFilterTest, WorksWithFlip)
+{
+    // flipping a 2x1 image swaps its two pixels
+    img::Image<img::RGB> expected(2, 1);
+    expected(0, 0) = img::RGB{30, 60, 90};
+    expected(1, 0) = img::RGB{0, 100, 255};
+
+    EXPECT_EQ(two_pixels() | img::Flip{img::Axis::horizontal}, expected);
+}
+
+TEST(PipeFilterTest, ChainsFiltersAndOps)
+{
+    // after the flip, gray is 60 then 118
+    img::Image<img::Gray> expected(2, 1);
+    expected(0, 0) = img::Gray{60};
+    expected(1, 0) = img::Gray{118};
+
+    EXPECT_EQ(two_pixels() | img::Flip{img::Axis::horizontal} | ToGray{},
+              expected);
+}
+
+TEST(PipeFilterTest, GenericLambdaIsTreatedAsPointOp)
+{
+    // q[0] works on a pixel but not on an image, so this only compiles if
+    // the lambda is never tried as a filter
+    const auto clear_first_channel = [](const auto& p) {
+        auto q = p;
+        q[0] = 0;
+        return q;
+    };
+
+    img::Image<img::RGB> expected(2, 1);
+    expected(0, 0) = img::RGB{0, 100, 255};
+    expected(1, 0) = img::RGB{0, 60, 90};
+
+    EXPECT_EQ(two_pixels() | clear_first_channel, expected);
 }
 
 }
