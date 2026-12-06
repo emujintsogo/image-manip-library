@@ -103,7 +103,7 @@ if(BUILD_TESTING)
     )
 
     target_link_libraries(test_pipeline
-        PRIVATE image-manip image-manip-warnings GTest::gtest_main
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
     )
 
     gtest_discover_tests(test_pipeline)
