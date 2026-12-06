@@ -27,6 +27,14 @@ static_assert(!img::ImageFilter<img::Brightness, img::RGB>);
 // works at compile time too
 static_assert(img::Brightness{0.2F}(img::RGB{100, 80, 200}) == img::RGB{151, 131, 251});
 
+// a plain `Brightness b;` changes nothing: amount defaults to 0 (without the
+// default, this wouldn't compile, since it would read an uninitialized amount)
+constexpr img::RGB apply_default_brightness(img::RGB pixel) {
+    const img::Brightness brightness;
+    return brightness(pixel);
+}
+static_assert(apply_default_brightness(img::RGB{100, 80, 200}) == img::RGB{100, 80, 200});
+
 // every channel set to a mid value: 100 for integer channels, 0.25 for float
 template <img::Pixel P> P sample_pixel() {
     using T = typename P::channel_type;

@@ -34,7 +34,7 @@ template <ChannelValue T>
 //
 //   image | img::Brightness{0.1F}
 struct Brightness {
-    float amount;
+    float amount{0.0F};
 
     template <Pixel P> [[nodiscard]] constexpr P operator()(const P& p) const noexcept {
         P out = p;
