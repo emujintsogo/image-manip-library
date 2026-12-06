@@ -128,12 +128,22 @@ if(BUILD_TESTING)
 
     gtest_discover_tests(test_filters)
 
-    # Build the demos
-    add_executable(demo_io
-        tests/demo_io.cpp
+    add_executable(test_io
+        tests/test_io.cpp
     )
 
-    target_link_libraries(demo_io
+    target_link_libraries(test_io
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
+    )
+
+    gtest_discover_tests(test_io)
+
+    # Build the examples and demos
+    add_executable(copy_image
+        examples/copy_image.cpp
+    )
+
+    target_link_libraries(copy_image
         PRIVATE image-manip image_manip_warnings image_manip_options
     )
 
