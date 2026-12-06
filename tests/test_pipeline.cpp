@@ -20,19 +20,59 @@ namespace {
 std::size_t allocation_count = 0;
 } // namespace
 
-// a replacement operator new has to allocate raw memory itself
+// A replacement operator new has to allocate raw memory itself. Every
+// non-aligned form is replaced, so memory from any of them is freed by a
+// matching operator delete (sanitizers report mixed pairs).
 // NOLINTBEGIN(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
-void* operator new(std::size_t size) {
+namespace {
+void* counted_malloc(std::size_t size) noexcept {
     ++allocation_count;
-    if (void* p = std::malloc(size == 0 ? 1 : size)) {
+    return std::malloc(size == 0 ? 1 : size);
+}
+
+// false when a tool such as Valgrind replaces operator new itself, so the
+// counter never runs
+bool allocation_counter_works() {
+    const std::size_t before = allocation_count;
+    void* volatile probe = ::operator new(1);
+    ::operator delete(probe);
+    return allocation_count != before;
+}
+} // namespace
+
+void* operator new(std::size_t size) {
+    if (void* p = counted_malloc(size)) {
         return p;
     }
     throw std::bad_alloc{};
 }
 
+void* operator new[](std::size_t size) {
+    if (void* p = counted_malloc(size)) {
+        return p;
+    }
+    throw std::bad_alloc{};
+}
+
+void* operator new(std::size_t size, const std::nothrow_t& /*tag*/) noexcept {
+    return counted_malloc(size);
+}
+
+void* operator new[](std::size_t size, const std::nothrow_t& /*tag*/) noexcept {
+    return counted_malloc(size);
+}
+
 void operator delete(void* p) noexcept { std::free(p); }
 
+void operator delete[](void* p) noexcept { std::free(p); }
+
 void operator delete(void* p, std::size_t /*size*/) noexcept { std::free(p); }
+
+void operator delete[](void* p, std::size_t /*size*/) noexcept { std::free(p); }
+
+void operator delete(void* p, const std::nothrow_t& /*tag*/) noexcept { std::free(p); }
+
+void operator delete[](void* p, const std::nothrow_t& /*tag*/) noexcept { std::free(p); }
 // NOLINTEND(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
 
 namespace {
@@ -333,6 +373,10 @@ TEST(FusedPointOpTest, SamePixelsAsChainingOps) {
 }
 
 TEST(FusedPointOpTest, AllocatesOneOutputImage) {
+    if (!allocation_counter_works()) {
+        GTEST_SKIP() << "allocations are not counted here (e.g. under Valgrind)";
+    }
+
     const auto image = two_pixels();
     const auto fused = Invert{} | ToGray{} | Identity{};
 
