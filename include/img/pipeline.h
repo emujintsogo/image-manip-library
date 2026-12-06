@@ -80,4 +80,35 @@ template <Pixel P, typename F>
     return std::invoke(filter, image);
 }
 
+// two point ops applied one after the other, as one point op:
+// FusedPointOp{first, second}(p) == second(first(p))
+template <typename A, typename B>
+struct FusedPointOp {
+    A first;
+    B second;
+
+    template <Pixel P>
+        requires PointOp<A, P> && PointOp<B, point_op_result_t<A, P>>
+    [[nodiscard]] auto operator()(const P& p) const
+    {
+        return std::invoke(second, std::invoke(first, p));
+    }
+};
+
+// op1 | op2: fuses two point ops, so `image | (op1 | op2)` walks the image
+// once with one output allocation. The ops are only checked when the result
+// is applied to an image, because only then is the pixel type known.
+//
+// For ops declared outside namespace img, the first `op1 | op2` needs
+// `using img::operator|;`, since argument-dependent lookup only searches
+// the ops' own namespaces.
+template <typename A, typename B>
+    requires std::is_class_v<A> && std::is_class_v<B> && (!AnyImage<A>) &&
+             (!AnyImage<B>) && (!Pixel<A>) && (!Pixel<B>) &&
+             std::copy_constructible<A> && std::copy_constructible<B>
+[[nodiscard]] FusedPointOp<A, B> operator|(const A& first, const B& second)
+{
+    return {first, second};
+}
+
 }
