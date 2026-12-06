@@ -299,4 +299,53 @@ TEST(PipeFilterTest, GenericLambdaIsTreatedAsPointOp)
     EXPECT_EQ(two_pixels() | clear_first_channel, expected);
 }
 
+// op | op
+
+// the test ops live outside namespace img, so argument-dependent lookup
+// can't find img::operator| for the first `op1 | op2`
+using img::operator|;
+
+// true when `a | b` compiles
+template <typename A, typename B>
+concept Fusable = requires(const A& a, const B& b) { a | b; };
+
+using InvertThenGray = decltype(Invert{} | ToGray{});
+
+static_assert(std::same_as<InvertThenGray, img::FusedPointOp<Invert, ToGray>>);
+static_assert(img::PointOp<InvertThenGray, img::RGB>);
+static_assert(!img::PointOp<InvertThenGray, img::Gray>); // Invert needs RGB
+static_assert(!img::ImageFilter<InvertThenGray, img::RGB>);
+
+// ops that don't fit together are rejected once applied to an image
+using GrayThenInvert = decltype(ToGray{} | Invert{});
+
+static_assert(!img::PointOp<GrayThenInvert, img::RGB>);
+static_assert(!Pipeable<img::Image<img::RGB>, GrayThenInvert>);
+
+// pixels, enums and `op | image` don't fuse
+static_assert(!Fusable<img::RGB, img::RGB>);
+static_assert(!Fusable<img::Axis, img::Axis>);
+static_assert(!Fusable<Invert, img::Image<img::RGB>>);
+
+TEST(FusedPointOpTest, AppliesFirstOpThenSecond)
+{
+    const auto invert_then_gray = Invert{} | ToGray{};
+
+    // inverted (0, 100, 255) is (255, 155, 0), and 410 / 3 = 136
+    EXPECT_EQ(invert_then_gray(img::RGB{0, 100, 255}), img::Gray{136});
+}
+
+TEST(FusedPointOpTest, SamePixelsAsChainingOps)
+{
+    const auto image = two_pixels();
+
+    EXPECT_EQ(image | (Invert{} | ToGray{} | Identity{}),
+              image | Invert{} | ToGray{} | Identity{});
+}
+
+TEST(FusedPointOpTest, EmptyImageStaysEmpty)
+{
+    EXPECT_TRUE((img::Image<img::RGB>{} | (Invert{} | ToGray{})).empty());
+}
+
 }
