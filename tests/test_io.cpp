@@ -11,6 +11,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <limits>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -199,6 +201,85 @@ TEST(IoTest, SaveUnsupportedExtensionThrowsInvalidArgument)
     const auto image = make_sample_image<img::RGB>();
     EXPECT_THROW(img::save(image, temp_dir.path() / "output.tiff"),
                  std::invalid_argument);
+}
+
+TEST(IoTest, SaveMissingExtensionThrowsInvalidArgumentWithPath)
+{
+    const TempDir temp_dir;
+    const auto image = make_sample_image<img::RGB>();
+    const auto path = temp_dir.path() / "no_extension";
+
+    try {
+        img::save(image, path);
+        FAIL() << "Expected std::invalid_argument";
+    }
+    catch (const std::invalid_argument &e) {
+        const std::string msg = e.what();
+        EXPECT_NE(msg.find("Missing"), std::string::npos);
+        EXPECT_NE(msg.find(path.string()), std::string::npos);
+    }
+}
+
+TEST(IoTest, InvalidChannelCountThrowsInvalidArgument)
+{
+    const TempDir temp_dir;
+    const auto path = temp_dir.path() / "out.png";
+    const std::span<const std::uint8_t> empty_bytes{};
+
+    EXPECT_THROW(img::detail::save_bytes(path, 1, 1, 0, empty_bytes),
+                 std::invalid_argument);
+    EXPECT_THROW(img::detail::save_bytes(path, 1, 1, 5, empty_bytes),
+                 std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(img::detail::load_bytes(path, 0)),
+                 std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(img::detail::load_bytes(path, 5)),
+                 std::invalid_argument);
+}
+
+TEST(IoTest, SaveDimensionsExceedingStbLimitThrowLengthError)
+{
+    const TempDir temp_dir;
+    const auto path = temp_dir.path() / "too_wide.png";
+    const std::span<const std::uint8_t> empty_bytes{};
+    const auto over_max =
+        static_cast<std::size_t>(std::numeric_limits<int>::max() / 4) + 1;
+
+    EXPECT_THROW(img::detail::save_bytes(path, over_max, 1, 3, empty_bytes),
+                 std::length_error);
+    EXPECT_THROW(img::detail::save_bytes(path, 1, over_max, 3, empty_bytes),
+                 std::length_error);
+}
+
+TEST(IoTest, SaveJpegDimensionsExceeding16BitThrowLengthError)
+{
+    const TempDir temp_dir;
+    const std::span<const std::uint8_t> empty_bytes{};
+
+    EXPECT_THROW(
+        img::detail::save_bytes(temp_dir.path() / "wide.jpg", 65536, 1, 3,
+                                empty_bytes),
+        std::length_error);
+    EXPECT_THROW(
+        img::detail::save_bytes(temp_dir.path() / "tall.jpeg", 1, 65536, 3,
+                                empty_bytes),
+        std::length_error);
+}
+
+TEST(IoTest, SaveBmpFileSizeOverflowThrowsLengthError)
+{
+    const TempDir temp_dir;
+    const auto path = temp_dir.path() / "huge.bmp";
+    const std::span<const std::uint8_t> empty_bytes{};
+
+    // 30000 * 30000 * 3 = 2.7 GB > INT_MAX (also applies to 1-channel Gray,
+    // which stb expands to 24bpp RGB in BMP).
+    EXPECT_THROW(img::detail::save_bytes(path, 30000, 30000, 3, empty_bytes),
+                 std::length_error);
+    EXPECT_THROW(img::detail::save_bytes(path, 30000, 30000, 1, empty_bytes),
+                 std::length_error);
+    // 25000 * 25000 * 4 = 2.5 GB > INT_MAX (32bpp RGBA BMP).
+    EXPECT_THROW(img::detail::save_bytes(path, 25000, 25000, 4, empty_bytes),
+                 std::length_error);
 }
 
 } // namespace
