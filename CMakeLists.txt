@@ -108,6 +108,16 @@ if(BUILD_TESTING)
 
     gtest_discover_tests(test_pipeline)
 
+    add_executable(test_brightness
+        tests/test_brightness.cpp
+    )
+
+    target_link_libraries(test_brightness
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
+    )
+
+    gtest_discover_tests(test_brightness)
+
     add_executable(test_numeric
         tests/test_numeric.cpp
     )
