@@ -148,6 +148,16 @@ if(BUILD_TESTING)
 
     gtest_discover_tests(test_io)
 
+    add_executable(test_view
+        tests/test_view.cpp
+    )
+
+    target_link_libraries(test_view
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
+    )
+
+    gtest_discover_tests(test_view)
+
     # Build the examples and demos
     add_executable(copy_image
         examples/copy_image.cpp
