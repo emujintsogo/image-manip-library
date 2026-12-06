@@ -7,9 +7,36 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <new>
 #include <vector>
 
 #include <gtest/gtest.h>
+
+// counts heap allocations, so a test can check how many images an
+// expression creates
+namespace {
+std::size_t allocation_count = 0;
+}
+
+void* operator new(std::size_t size)
+{
+    ++allocation_count;
+    if (void* p = std::malloc(size == 0 ? 1 : size)) {
+        return p;
+    }
+    throw std::bad_alloc{};
+}
+
+void operator delete(void* p) noexcept
+{
+    std::free(p);
+}
+
+void operator delete(void* p, std::size_t) noexcept
+{
+    std::free(p);
+}
 
 namespace {
 
@@ -341,6 +368,24 @@ TEST(FusedPointOpTest, SamePixelsAsChainingOps)
 
     EXPECT_EQ(image | (Invert{} | ToGray{} | Identity{}),
               image | Invert{} | ToGray{} | Identity{});
+}
+
+TEST(FusedPointOpTest, AllocatesOneOutputImage)
+{
+    const auto image = two_pixels();
+    const auto fused = Invert{} | ToGray{} | Identity{};
+
+    const std::size_t before_fused = allocation_count;
+    const auto fused_result = image | fused;
+    const std::size_t fused_allocations = allocation_count - before_fused;
+
+    const std::size_t before_chained = allocation_count;
+    const auto chained_result = image | Invert{} | ToGray{} | Identity{};
+    const std::size_t chained_allocations = allocation_count - before_chained;
+
+    EXPECT_EQ(fused_result, chained_result);
+    EXPECT_EQ(fused_allocations, 1U);
+    EXPECT_EQ(chained_allocations, 3U); // one image per op
 }
 
 TEST(FusedPointOpTest, EmptyImageStaysEmpty)
