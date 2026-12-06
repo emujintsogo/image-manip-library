@@ -3,6 +3,6 @@
 #include "image.h"
 
 class GrayscaleFilter {
-    public:
-        [[nodiscard]] Image operator()(const Image& image) const;
+public:
+    [[nodiscard]] Image operator()(const Image& image) const;
 };

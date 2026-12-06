@@ -1,0 +1,133 @@
+# Adapted from cpp-best-practices/cmake_template (Unlicense / Public Domain)
+# https://github.com/cpp-best-practices/cmake_template/blob/main/.github/workflows/ci.yml
+# https://github.com/cpp-best-practices/cmake_template/blob/main/.github/workflows/auto-clang-format.yml
+
+name: Quality & Resource Safety
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: ${{ matrix.compiler }} (ASan + LSan + UBSan${{ matrix.static_analysis && ' + clang-tidy + cppcheck' || '' }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: llvm-19.1.1
+            static_analysis: true
+          - compiler: gcc-14
+            static_analysis: false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup C++
+        uses: aminya/setup-cpp@v1
+        with:
+          compiler: ${{ matrix.compiler }}
+          cmake: true
+          ninja: true
+          clangtidy: ${{ matrix.static_analysis && '19.1.1' || false }}
+          cppcheck: ${{ matrix.static_analysis }}
+
+      - name: Cache CMake _deps
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: ${{ runner.os }}-${{ matrix.compiler }}-deps-${{ hashFiles('CMakeLists.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.compiler }}-deps-
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DIMAGE_MANIP_WARNINGS_AS_ERRORS=ON \
+            -DIMAGE_MANIP_ENABLE_SANITIZER_ADDRESS=ON \
+            -DIMAGE_MANIP_ENABLE_SANITIZER_LEAK=ON \
+            -DIMAGE_MANIP_ENABLE_SANITIZER_UNDEFINED=ON \
+            -DIMAGE_MANIP_ENABLE_CLANG_TIDY=${{ matrix.static_analysis && 'ON' || 'OFF' }} \
+            -DIMAGE_MANIP_ENABLE_CPPCHECK=${{ matrix.static_analysis && 'ON' || 'OFF' }}
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test (ASan + LSan + UBSan)
+        env:
+          ASAN_OPTIONS: "detect_leaks=1:halt_on_error=1:check_initialization_order=1:strict_init_order=1"
+          UBSAN_OPTIONS: "print_stacktrace=1:halt_on_error=1"
+        run: ctest --test-dir build --output-on-failure
+
+  valgrind:
+    name: Valgrind Memcheck & FD Leaks (GCC)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup C++
+        uses: aminya/setup-cpp@v1
+        with:
+          compiler: gcc-14
+          cmake: true
+          ninja: true
+
+      - name: Install Valgrind
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y valgrind
+
+      - name: Cache CMake _deps
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: ${{ runner.os }}-gcc-valgrind-deps-${{ hashFiles('CMakeLists.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-gcc-valgrind-deps-
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DIMAGE_MANIP_WARNINGS_AS_ERRORS=ON \
+            -DMEMORYCHECK_COMMAND=/usr/bin/valgrind \
+            -DMEMORYCHECK_COMMAND_OPTIONS="--leak-check=full --show-leak-kinds=all --track-fds=yes --error-exitcode=1"
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run CTest Memcheck
+        run: ctest -T memcheck --test-dir build --output-on-failure
+
+      - name: Upload Memcheck Logs on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: valgrind-memcheck-logs
+          path: build/Testing/Temporary/MemoryChecker.*.log
+
+  clang-format:
+    name: clang-format Style Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Formatting
+        uses: DoozyX/clang-format-lint-action@v0.20
+        with:
+          source: '.'
+          exclude: './external'
+          extensions: 'h,cpp,hpp'
+          clangFormatVersion: 19

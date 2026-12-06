@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include "filters/grayscale.h"
 #include "concepts.h"
+#include "filters/grayscale.h"
 #include "pixel.h"
 
 static_assert(ImageFilter<GrayscaleFilter>);
@@ -14,10 +14,10 @@ TEST(FilterTest, AppliesGrayscale) {
 
     GrayscaleFilter filter;
     Image result = filter(image);
-    
+
     Pixel pixel1 = result.at(0, 0);
     Pixel pixel2 = result.at(0, 1);
-    
+
     EXPECT_EQ(pixel1.r, pixel1.g);
     EXPECT_EQ(pixel1.g, pixel1.b);
 

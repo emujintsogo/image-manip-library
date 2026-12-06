@@ -9,12 +9,10 @@ namespace img {
 
 template <typename T>
 concept ChannelValue =
-    (std::integral<T> && !std::same_as<std::remove_cv_t<T>, bool>) ||
-    std::floating_point<T>;
+    (std::integral<T> && !std::same_as<std::remove_cv_t<T>, bool>) || std::floating_point<T>;
 
 template <ChannelValue To, ChannelValue From>
-[[nodiscard]] constexpr To saturate_cast(From v) noexcept
-{
+[[nodiscard]] constexpr To saturate_cast(From v) noexcept {
     if constexpr (std::floating_point<From> && std::integral<To>) {
         if (v != v) {
             return To{0};
@@ -38,8 +36,7 @@ template <ChannelValue To, ChannelValue From>
             return std::numeric_limits<To>::max();
         }
         return static_cast<To>(rounded);
-    }
-    else if constexpr (std::integral<From> && std::integral<To>) {
+    } else if constexpr (std::integral<From> && std::integral<To>) {
         if (std::cmp_less(v, std::numeric_limits<To>::min())) {
             return std::numeric_limits<To>::min();
         }
@@ -47,16 +44,13 @@ template <ChannelValue To, ChannelValue From>
             return std::numeric_limits<To>::max();
         }
         return static_cast<To>(v);
-    }
-    else if constexpr (std::floating_point<From> && std::floating_point<To>) {
+    } else if constexpr (std::floating_point<From> && std::floating_point<To>) {
         if (v != v) {
             return To{0};
         }
         if constexpr (sizeof(From) > sizeof(To)) {
-            constexpr auto lo =
-                static_cast<From>(std::numeric_limits<To>::lowest());
-            constexpr auto hi =
-                static_cast<From>(std::numeric_limits<To>::max());
+            constexpr auto lo = static_cast<From>(std::numeric_limits<To>::lowest());
+            constexpr auto hi = static_cast<From>(std::numeric_limits<To>::max());
             if (v <= lo) {
                 return std::numeric_limits<To>::lowest();
             }
@@ -65,8 +59,7 @@ template <ChannelValue To, ChannelValue From>
             }
         }
         return static_cast<To>(v);
-    }
-    else {
+    } else {
         return static_cast<To>(v);
     }
 }

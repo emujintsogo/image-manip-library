@@ -10,34 +10,43 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(IMAGE_MANIP_WARNINGS_AS_ERRORS "Treat warnings as errors" OFF)
 option(IMAGE_MANIP_BUILD_BENCHMARKS "Build benchmark suite" OFF)
+option(IMAGE_MANIP_ENABLE_SANITIZER_ADDRESS "Enable address sanitizer" OFF)
+option(IMAGE_MANIP_ENABLE_SANITIZER_LEAK "Enable leak sanitizer" OFF)
+option(IMAGE_MANIP_ENABLE_SANITIZER_UNDEFINED "Enable undefined behavior sanitizer" OFF)
+option(IMAGE_MANIP_ENABLE_SANITIZER_THREAD "Enable thread sanitizer" OFF)
+option(IMAGE_MANIP_ENABLE_SANITIZER_MEMORY "Enable memory sanitizer" OFF)
+option(IMAGE_MANIP_ENABLE_CLANG_TIDY "Enable clang-tidy static analysis" OFF)
+option(IMAGE_MANIP_ENABLE_CPPCHECK "Enable cppcheck static analysis" OFF)
 
-add_library(image-manip-warnings INTERFACE)
-target_compile_options(image-manip-warnings INTERFACE
-    $<$<CXX_COMPILER_ID:MSVC>:/W4>
-    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion>
+add_library(image_manip_warnings INTERFACE)
+add_library(image-manip-warnings ALIAS image_manip_warnings)
+add_library(image_manip_options INTERFACE)
+
+include(cmake/CompilerWarnings.cmake)
+image_manip_set_project_warnings(
+    image_manip_warnings
+    ${IMAGE_MANIP_WARNINGS_AS_ERRORS}
+    ""
+    ""
+    ""
+    ""
 )
-if(IMAGE_MANIP_WARNINGS_AS_ERRORS)
-    target_compile_options(image-manip-warnings INTERFACE
-        $<$<CXX_COMPILER_ID:MSVC>:/WX>
-        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Werror>
-    )
-endif()
 
-# Image manipulation library
-add_library(image-manip
-    src/image.cpp
-    src/io.cpp
-    src/filters/grayscale.cpp
+include(cmake/Sanitizers.cmake)
+image_manip_enable_sanitizers(
+    image_manip_options
+    ${IMAGE_MANIP_ENABLE_SANITIZER_ADDRESS}
+    ${IMAGE_MANIP_ENABLE_SANITIZER_LEAK}
+    ${IMAGE_MANIP_ENABLE_SANITIZER_UNDEFINED}
+    ${IMAGE_MANIP_ENABLE_SANITIZER_THREAD}
+    ${IMAGE_MANIP_ENABLE_SANITIZER_MEMORY}
 )
-
-target_include_directories(image-manip PUBLIC include)
-target_include_directories(image-manip SYSTEM PRIVATE external)
-target_link_libraries(image-manip PRIVATE image-manip-warnings)
 
 include(CTest)
 
 if(BUILD_TESTING)
-    # Download and configure GoogleTest
+    # Download and configure GoogleTest before enabling global static analyzers
+    # so third-party code is not linted
     include(FetchContent)
 
     FetchContent_Declare(
@@ -48,14 +57,43 @@ if(BUILD_TESTING)
     FetchContent_MakeAvailable(googletest)
 
     include(GoogleTest)
+endif()
 
+include(cmake/StaticAnalyzers.cmake)
+if(IMAGE_MANIP_ENABLE_CLANG_TIDY)
+    # WarningsAsErrors is configured per-tier in .clang-tidy
+    image_manip_enable_clang_tidy(image_manip_options OFF)
+endif()
+if(IMAGE_MANIP_ENABLE_CPPCHECK)
+    image_manip_enable_cppcheck(${IMAGE_MANIP_WARNINGS_AS_ERRORS} "")
+endif()
+
+# Third-party stb implementation compiled separately so static analyzers do not lint external C code
+add_library(stb_impl OBJECT src/stb_impl.cpp)
+target_include_directories(stb_impl SYSTEM PRIVATE external)
+target_link_libraries(stb_impl PRIVATE image_manip_options)
+set_target_properties(stb_impl PROPERTIES CXX_CLANG_TIDY "" CXX_CPPCHECK "")
+
+# Image manipulation library
+add_library(image-manip
+    src/image.cpp
+    src/io.cpp
+    src/filters/grayscale.cpp
+    $<TARGET_OBJECTS:stb_impl>
+)
+
+target_include_directories(image-manip PUBLIC include)
+target_include_directories(image-manip SYSTEM PRIVATE external)
+target_link_libraries(image-manip PRIVATE image_manip_warnings image_manip_options)
+
+if(BUILD_TESTING)
     # Build the tests
     add_executable(test_image
         tests/test_image.cpp
     )
 
     target_link_libraries(test_image
-        PRIVATE image-manip image-manip-warnings GTest::gtest_main
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
     )
 
     gtest_discover_tests(test_image)
@@ -65,7 +103,7 @@ if(BUILD_TESTING)
     )
 
     target_link_libraries(test_numeric
-        PRIVATE image-manip image-manip-warnings GTest::gtest_main
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
     )
 
     gtest_discover_tests(test_numeric)
@@ -75,7 +113,7 @@ if(BUILD_TESTING)
     )
 
     target_link_libraries(test_transform
-        PRIVATE image-manip image-manip-warnings GTest::gtest_main
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
     )
 
     gtest_discover_tests(test_transform)
@@ -85,7 +123,7 @@ if(BUILD_TESTING)
     )
 
     target_link_libraries(test_filters
-        PRIVATE image-manip image-manip-warnings GTest::gtest_main
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
     )
 
     gtest_discover_tests(test_filters)
@@ -96,7 +134,7 @@ if(BUILD_TESTING)
     )
 
     target_link_libraries(demo_io
-        PRIVATE image-manip image-manip-warnings
+        PRIVATE image-manip image_manip_warnings image_manip_options
     )
 
     add_executable(demo_grayscale
@@ -104,6 +142,6 @@ if(BUILD_TESTING)
     )
 
     target_link_libraries(demo_grayscale
-        PRIVATE image-manip image-manip-warnings
+        PRIVATE image-manip image_manip_warnings image_manip_options
     )
 endif()

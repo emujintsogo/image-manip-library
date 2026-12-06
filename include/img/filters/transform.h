@@ -13,8 +13,7 @@ namespace img {
 struct Flip {
     Axis axis;
 
-    template <Pixel P>
-    [[nodiscard]] Image<P> operator()(const Image<P>& src) const {
+    template <Pixel P> [[nodiscard]] Image<P> operator()(const Image<P>& src) const {
         Image<P> dst = src;
 
         switch (axis) {
@@ -38,4 +37,4 @@ struct Flip {
     }
 };
 
-}
+} // namespace img

@@ -6,7 +6,4 @@
 
 Image load_image(const std::string& filepath);
 
-void save_image(
-    const Image& image,
-    const std::string& filepath
-);
+void save_image(const Image& image, const std::string& filepath);

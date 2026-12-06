@@ -19,15 +19,13 @@ struct Extent {
     std::size_t height{0};
 
     constexpr Extent() = default;
-    constexpr Extent(std::size_t w, std::size_t h) noexcept
-        : width(w), height(h) {}
+    constexpr Extent(std::size_t w, std::size_t h) noexcept : width(w), height(h) {}
 
     constexpr Extent(const Extent&) = default;
     constexpr Extent& operator=(const Extent&) = default;
 
     constexpr Extent(Extent&& other) noexcept
-        : width(std::exchange(other.width, 0)),
-          height(std::exchange(other.height, 0)) {}
+        : width(std::exchange(other.width, 0)), height(std::exchange(other.height, 0)) {}
 
     constexpr Extent& operator=(Extent&& other) noexcept {
         if (this != &other) {
@@ -42,8 +40,7 @@ struct Extent {
     constexpr bool operator==(const Extent&) const = default;
 };
 
-[[nodiscard]] inline std::size_t checked_pixel_count(std::size_t width,
-                                                     std::size_t height) {
+[[nodiscard]] inline std::size_t checked_pixel_count(std::size_t width, std::size_t height) {
     if (width == 0 || height == 0) {
         throw std::invalid_argument("Image dimensions must be non-zero");
     }
@@ -62,16 +59,14 @@ struct Extent {
 // - Pixel coordinates are (x, y) with origin (0, 0) at the top-left corner,
 //   x in [0, width), and y in [0, height).
 // - Pixels are stored contiguously in row-major order at index = y * width + x.
-template <Pixel P = RGB>
-class Image {
+template <Pixel P = RGB> class Image {
 public:
     using pixel_type = P;
 
     Image() = default;
 
     Image(std::size_t width, std::size_t height, P fill = P{})
-        : extent_(width, height),
-          pixels_(detail::checked_pixel_count(width, height), fill) {}
+        : extent_(width, height), pixels_(detail::checked_pixel_count(width, height), fill) {}
 
     [[nodiscard]] std::size_t width() const noexcept { return extent_.width; }
     [[nodiscard]] std::size_t height() const noexcept { return extent_.height; }
@@ -97,8 +92,7 @@ public:
         return pixels_[y * extent_.width + x];
     }
 
-    [[nodiscard]] const P&
-    operator()(std::size_t x, std::size_t y) const noexcept {
+    [[nodiscard]] const P& operator()(std::size_t x, std::size_t y) const noexcept {
         assert(x < extent_.width && y < extent_.height);
         return pixels_[y * extent_.width + x];
     }
@@ -114,8 +108,7 @@ public:
         if (y >= extent_.height) {
             throw std::out_of_range("Row index out of range");
         }
-        return std::span<const P>(pixels_).subspan(y * extent_.width,
-                                                   extent_.width);
+        return std::span<const P>(pixels_).subspan(y * extent_.width, extent_.width);
     }
 
     [[nodiscard]] std::span<P> pixels() noexcept { return pixels_; }
