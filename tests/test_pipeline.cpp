@@ -1,0 +1,137 @@
+#include "img/image.h"
+#include "img/pipeline.h"
+#include "img/pixel.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include <gtest/gtest.h>
+
+namespace {
+
+// point ops
+
+// RGB -> RGB
+struct Invert {
+    img::RGB operator()(const img::RGB& p) const
+    {
+        return {static_cast<std::uint8_t>(255 - p.r()),
+                static_cast<std::uint8_t>(255 - p.g()),
+                static_cast<std::uint8_t>(255 - p.b())};
+    }
+};
+
+// RGB -> Gray (changes the pixel type)
+struct ToGray {
+    img::Gray operator()(const img::RGB& p) const
+    {
+        return img::Gray{static_cast<std::uint8_t>((p.r() + p.g() + p.b()) / 3)};
+    }
+};
+
+// any pixel type -> same pixel type
+struct Identity {
+    template <img::Pixel P>
+    P operator()(const P& p) const
+    {
+        return p;
+    }
+};
+
+// image filters
+
+// any Image<P> -> Image<P>
+struct IdentityFilter {
+    template <img::Pixel P>
+    img::Image<P> operator()(const img::Image<P>& image) const
+    {
+        return image;
+    }
+};
+
+// Image<RGB> -> Image<Gray> (changes the pixel type)
+struct ToGrayImage {
+    img::Image<img::Gray> operator()(const img::Image<img::RGB>& image) const
+    {
+        if (image.empty()) {
+            return {};
+        }
+        img::Image<img::Gray> out(image.width(), image.height());
+        for (std::size_t y = 0; y < image.height(); ++y) {
+            for (std::size_t x = 0; x < image.width(); ++x) {
+                out(x, y) = ToGray{}(image(x, y));
+            }
+        }
+        return out;
+    }
+};
+
+// types that must be rejected; declared only, never called
+
+struct ReturnsInt {
+    int operator()(const img::RGB& p) const;
+};
+
+struct NeedsMutablePixel {
+    img::RGB operator()(img::RGB& p) const;
+};
+
+struct NonConstCall {
+    img::RGB operator()(const img::RGB& p);
+};
+
+struct FilterReturnsInt {
+    int operator()(const img::Image<img::RGB>& image) const;
+};
+
+// AnyImage
+
+static_assert(img::AnyImage<img::Image<img::RGB>>);
+static_assert(img::AnyImage<img::Image<img::Gray16>>);
+static_assert(img::AnyImage<const img::Image<img::Gray>&>);
+static_assert(!img::AnyImage<img::RGB>);
+static_assert(!img::AnyImage<int>);
+static_assert(!img::AnyImage<std::vector<img::RGB>>);
+
+// PointOp
+
+static_assert(img::PointOp<Invert, img::RGB>);
+static_assert(img::PointOp<ToGray, img::RGB>);
+static_assert(img::PointOp<Identity, img::Gray>);
+static_assert(img::PointOp<Identity, img::RGBA>);
+static_assert(img::PointOp<Identity, img::Rgb32f>);
+
+static_assert(!img::PointOp<ToGray, img::Gray>);     // wrong input pixel
+static_assert(!img::PointOp<ReturnsInt, img::RGB>);  // result is not a pixel
+static_assert(!img::PointOp<NeedsMutablePixel, img::RGB>);
+static_assert(!img::PointOp<NonConstCall, img::RGB>);
+static_assert(!img::PointOp<Identity, int>);         // input is not a pixel
+static_assert(!img::PointOp<IdentityFilter, img::RGB>); // a filter, not an op
+static_assert(!img::PointOp<int, img::RGB>);
+
+// ImageFilter
+
+static_assert(img::ImageFilter<IdentityFilter, img::RGB>);
+static_assert(img::ImageFilter<IdentityFilter, img::Gray16>);
+static_assert(img::ImageFilter<ToGrayImage, img::RGB>);
+
+static_assert(!img::ImageFilter<ToGrayImage, img::Gray>); // wrong input
+static_assert(!img::ImageFilter<FilterReturnsInt, img::RGB>);
+static_assert(!img::ImageFilter<Invert, img::RGB>);       // an op, not a filter
+static_assert(!img::ImageFilter<IdentityFilter, int>);
+static_assert(!img::ImageFilter<int, img::RGB>);
+
+TEST(PipelineTestTypes, SampleOpsAndFiltersWork)
+{
+    EXPECT_EQ(Invert{}(img::RGB{0, 100, 255}), (img::RGB{255, 155, 0}));
+    EXPECT_EQ(ToGray{}(img::RGB{30, 60, 90}), img::Gray{60});
+    EXPECT_EQ(Identity{}(img::Gray{7}), img::Gray{7});
+
+    const img::Image<img::RGB> image(2, 1, img::RGB{30, 60, 90});
+    EXPECT_EQ(IdentityFilter{}(image), image);
+    EXPECT_EQ(ToGrayImage{}(image),
+              (img::Image<img::Gray>(2, 1, img::Gray{60})));
+}
+
+}

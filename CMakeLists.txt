@@ -98,6 +98,16 @@ if(BUILD_TESTING)
 
     gtest_discover_tests(test_image)
 
+    add_executable(test_pipeline
+        tests/test_pipeline.cpp
+    )
+
+    target_link_libraries(test_pipeline
+        PRIVATE image-manip image-manip-warnings GTest::gtest_main
+    )
+
+    gtest_discover_tests(test_pipeline)
+
     add_executable(test_numeric
         tests/test_numeric.cpp
     )
