@@ -20,8 +20,9 @@ namespace img::detail {
 
 LoadedBytes load_bytes(const std::filesystem::path &path, int desired_channels)
 {
-    if (desired_channels <= 0) {
-        throw std::invalid_argument("Desired channel count must be positive");
+    if (desired_channels < 1 || desired_channels > 4) {
+        throw std::invalid_argument(
+            "Desired channel count must be between 1 and 4");
     }
 
     int width = 0;
@@ -65,23 +66,21 @@ void save_bytes(const std::filesystem::path &path, std::size_t width,
                 std::size_t height, int channels,
                 std::span<const std::uint8_t> bytes)
 {
-    if (width == 0 || height == 0 || channels <= 0) {
-        throw std::invalid_argument(
-            "Image dimensions and channel count must be positive");
+    if (width == 0 || height == 0) {
+        throw std::invalid_argument("Image dimensions must be positive");
+    }
+    if (channels < 1 || channels > 4) {
+        throw std::invalid_argument("Channel count must be between 1 and 4");
     }
 
     const auto c = static_cast<std::size_t>(channels);
     const auto max_int =
         static_cast<std::size_t>(std::numeric_limits<int>::max());
+    const std::size_t max_dim = max_int / 4;
 
-    if (height > max_int || width > max_int / c ||
+    if (width > max_dim || height > max_dim ||
         width > std::numeric_limits<std::size_t>::max() / height / c) {
         throw std::length_error("Image dimensions are too large to save");
-    }
-
-    if (bytes.size() != width * height * c) {
-        throw std::invalid_argument(
-            "Byte buffer size does not match image dimensions");
     }
 
     std::string ext = path.extension().string();
@@ -90,23 +89,64 @@ void save_bytes(const std::filesystem::path &path, std::size_t width,
     }
 
     const std::string path_str = path.string();
+    if (ext.empty()) {
+        throw std::invalid_argument("Missing image extension in path: " +
+                                    path_str);
+    }
+
+    enum class Format { png, jpeg, bmp };
+    Format format = Format::png;
+    if (ext == ".png") {
+        format = Format::png;
+    }
+    else if (ext == ".jpg" || ext == ".jpeg") {
+        constexpr std::size_t max_jpeg_dim = 65535;
+        if (width > max_jpeg_dim || height > max_jpeg_dim) {
+            throw std::length_error("JPEG dimensions must not exceed 65535");
+        }
+        format = Format::jpeg;
+    }
+    else if (ext == ".bmp") {
+        const auto w64 = static_cast<std::uint64_t>(width);
+        const auto h64 = static_cast<std::uint64_t>(height);
+        const std::uint64_t header_bytes =
+            channels == 4 ? 14U + 108U : 14U + 40U;
+        const std::uint64_t row_bytes =
+            channels == 4 ? w64 * 4U : ((w64 * 3U + 3U) & ~std::uint64_t{3});
+        const std::uint64_t bmp_size = header_bytes + row_bytes * h64;
+        if (bmp_size >
+            static_cast<std::uint64_t>(std::numeric_limits<int>::max())) {
+            throw std::length_error(
+                "BMP file size exceeds 32-bit signed int limit");
+        }
+        format = Format::bmp;
+    }
+    else {
+        throw std::invalid_argument("Unsupported image extension '" + ext +
+                                    "' in path: " + path_str);
+    }
+
+    if (bytes.size() != width * height * c) {
+        throw std::invalid_argument(
+            "Byte buffer size does not match image dimensions");
+    }
+
     const auto w = static_cast<int>(width);
     const auto h = static_cast<int>(height);
 
     int result = 0;
-    if (ext == ".png") {
+    switch (format) {
+    case Format::png:
         result = stbi_write_png(path_str.c_str(), w, h, channels, bytes.data(),
                                 w * channels);
-    }
-    else if (ext == ".jpg" || ext == ".jpeg") {
+        break;
+    case Format::jpeg:
         result =
             stbi_write_jpg(path_str.c_str(), w, h, channels, bytes.data(), 95);
-    }
-    else if (ext == ".bmp") {
+        break;
+    case Format::bmp:
         result = stbi_write_bmp(path_str.c_str(), w, h, channels, bytes.data());
-    }
-    else {
-        throw std::invalid_argument("Unsupported image extension: " + ext);
+        break;
     }
 
     if (result == 0) {
