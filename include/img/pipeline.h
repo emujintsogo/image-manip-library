@@ -3,6 +3,7 @@
 #include "img/image.h"
 #include "img/pixel.h"
 
+#include <algorithm>
 #include <concepts>
 #include <functional>
 #include <type_traits>
@@ -35,5 +36,36 @@ template <typename F, typename P>
 concept ImageFilter =
     Pixel<P> && std::regular_invocable<const F&, const Image<P>&> &&
     AnyImage<std::invoke_result_t<const F&, const Image<P>&>>;
+
+// pixel type that Op produces from a P
+template <typename Op, Pixel P>
+    requires PointOp<Op, P>
+using point_op_result_t =
+    std::remove_cvref_t<std::invoke_result_t<const Op&, const P&>>;
+
+// applies op to every pixel in one loop, with one output allocation
+template <Pixel P, PointOp<P> Op>
+[[nodiscard]] Image<point_op_result_t<Op, P>>
+transform_pixels(const Image<P>& src, const Op& op)
+{
+    using Q = point_op_result_t<Op, P>;
+
+    // Image<Q>(0, 0) throws, so an empty image stays empty
+    if (src.empty()) {
+        return Image<Q>{};
+    }
+
+    Image<Q> dst(src.width(), src.height());
+    std::ranges::transform(src.pixels(), dst.pixels().begin(), std::cref(op));
+    return dst;
+}
+
+// image | op: applies a point op to every pixel
+template <Pixel P, PointOp<P> Op>
+[[nodiscard]] Image<point_op_result_t<Op, P>> operator|(const Image<P>& image,
+                                                        const Op& op)
+{
+    return transform_pixels(image, op);
+}
 
 }
