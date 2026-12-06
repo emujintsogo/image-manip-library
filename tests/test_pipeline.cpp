@@ -27,7 +27,8 @@ struct Invert {
 struct ToGray {
     img::Gray operator()(const img::RGB& p) const
     {
-        return img::Gray{static_cast<std::uint8_t>((p.r() + p.g() + p.b()) / 3)};
+        return img::Gray{
+            static_cast<std::uint8_t>((p.r() + p.g() + p.b()) / 3)};
     }
 };
 
