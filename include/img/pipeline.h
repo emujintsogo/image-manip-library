@@ -68,4 +68,16 @@ template <Pixel P, PointOp<P> Op>
     return transform_pixels(image, op);
 }
 
+// image | filter: applies a whole-image filter
+//
+// Anything that also works as a point op is used as a point op instead.
+// PointOp is checked first, so a generic lambda like
+// [](const auto& p) { ... } is never tried on a whole image.
+template <Pixel P, typename F>
+    requires(!PointOp<F, P>) && ImageFilter<F, P>
+[[nodiscard]] auto operator|(const Image<P>& image, const F& filter)
+{
+    return std::invoke(filter, image);
+}
+
 }
