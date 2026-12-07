@@ -9,7 +9,8 @@
 static_assert(img::PointOp<img::Grayscale, img::RGB>);
 static_assert(!img::PointOp<img::Grayscale, img::Gray>);
 static_assert(!img::ImageFilter<img::Grayscale, img::RGB>);
-static_assert(img::ImageFilter<img::ColorOverlayFilter, img::RGB>);
+static_assert(img::PointOp<img::ColorOverlayFilter, img::RGB>);
+static_assert(!img::ImageFilter<img::ColorOverlayFilter, img::RGB>);
 
 TEST(GrayscaleTest, ConvertsRgbPixelsToGray) {
     img::Image<img::RGB> image(2, 1);
@@ -38,7 +39,7 @@ TEST(FilterTest, AppliesColorOverlayToEveryPixel) {
     image(1, 0) = img::RGB{30, 60, 90};
 
     const img::ColorOverlayFilter filter{img::RGB{255, 0, 0}, img::Opacity{0.5f}};
-    const auto result = filter(image);
+    const auto result = image | filter;
 
     EXPECT_EQ(result(0, 0), (img::RGB{128, 50, 128}));
     EXPECT_EQ(result(1, 0), (img::RGB{143, 30, 45}));
@@ -48,5 +49,5 @@ TEST(FilterTest, AppliesColorOverlayToEveryPixel) {
 TEST(FilterTest, ColorOverlayPreservesEmptyImage) {
     const img::ColorOverlayFilter filter{img::RGB{255, 0, 0}, img::Opacity{0.5f}};
 
-    EXPECT_TRUE(filter(img::Image<img::RGB>{}).empty());
+    EXPECT_TRUE((img::Image<img::RGB>{} | filter).empty());
 }

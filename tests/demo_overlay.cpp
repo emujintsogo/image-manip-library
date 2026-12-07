@@ -1,5 +1,6 @@
 #include "img/filters/overlay.h"
 #include "img/io.h"
+#include "img/pipeline.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -36,7 +37,7 @@ int main(int argc, char* argv[]) {
 
         const auto image = img::load<img::RGB>(input_path);
         const img::ColorOverlayFilter filter{overlay_color, img::Opacity{alpha}};
-        img::save(filter(image), output_path);
+        img::save(image | filter, output_path);
     } catch (const std::exception& e) {
         std::cerr << "Error: " << e.what() << '\n';
         return 1;

@@ -77,7 +77,6 @@ set_target_properties(stb_impl PROPERTIES CXX_CLANG_TIDY "" CXX_CPPCHECK "")
 # Image manipulation library
 add_library(image-manip
     src/io.cpp
-    src/filters/overlay.cpp
     $<TARGET_OBJECTS:stb_impl>
 )
 
