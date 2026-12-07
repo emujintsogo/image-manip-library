@@ -182,4 +182,13 @@ if(BUILD_TESTING)
     target_link_libraries(demo_grayscale
         PRIVATE image-manip image_manip_warnings image_manip_options
     )
+
+    add_executable(demo_overlay
+        tests/demo_overlay.cpp
+    )
+
+    target_link_libraries(demo_overlay
+        PRIVATE image-manip image_manip_warnings image_manip_options
+    )
+
 endif()
