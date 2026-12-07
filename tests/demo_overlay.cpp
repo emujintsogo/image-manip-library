@@ -1,38 +1,45 @@
-#include "io.h"
-#include "filters/overlay.h"
+#include "img/filters/overlay.h"
+#include "img/io.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <exception>
 #include <iostream>
+#include <span>
+#include <string>
 
 int main(int argc, char* argv[]) {
-    if (argc > 7) {
-        std::cerr << "Usage: demo_overlay [input_img] [output_img] [overlay_color_r] [overlay_color_g] [overlay_color_b] [alpha]\n";
+    try {
+        const std::span<char*> args(argv, static_cast<std::size_t>(argc));
+
+        if (args.size() > 7) {
+            std::cerr << "Usage: demo_overlay [input_img] [output_img] [overlay_color_r] "
+                         "[overlay_color_g] [overlay_color_b] [alpha]\n";
+            return 1;
+        }
+
+        const char* input_path = args.size() < 2 ? "examples/test-image.jpg" : args[1];
+        const char* output_path = args.size() >= 3 ? args[2] : "examples/output.jpg";
+
+        img::RGB overlay_color{255, 0, 0};
+        float alpha = 0.5f;
+
+        if (args.size() >= 6) {
+            overlay_color.r() = static_cast<std::uint8_t>(std::stoi(args[3]));
+            overlay_color.g() = static_cast<std::uint8_t>(std::stoi(args[4]));
+            overlay_color.b() = static_cast<std::uint8_t>(std::stoi(args[5]));
+        }
+
+        if (args.size() == 7) {
+            alpha = std::stof(args[6]);
+        }
+
+        const auto image = img::load<img::RGB>(input_path);
+        const img::ColorOverlayFilter filter{overlay_color, img::Opacity{alpha}};
+        img::save(filter(image), output_path);
+    } catch (const std::exception& e) {
+        std::cerr << "Error: " << e.what() << '\n';
         return 1;
-    }
-
-    Image image = (argc < 2)
-        ? load_image("examples/test-image.jpg")
-        : load_image(argv[1]);
-
-    Pixel overlay_color{255, 0, 0}; // Default to red
-    float alpha = 0.5f; // Default alpha
-
-    if (argc >= 6) {
-        overlay_color.r = static_cast<std::uint8_t>(std::stoi(argv[3]));
-        overlay_color.g = static_cast<std::uint8_t>(std::stoi(argv[4]));
-        overlay_color.b = static_cast<std::uint8_t>(std::stoi(argv[5]));
-    }
-
-    if (argc == 7) {
-        alpha = std::stof(argv[6]);
-    }
-
-    ColorOverlayFilter overlay_filter;
-    Image result = overlay_filter(image, overlay_color, alpha);
-
-    if (argc >= 3) {  
-        save_image(result, argv[2]);
-    } else {
-        save_image(result, "examples/output.jpg");
     }
 
     return 0;

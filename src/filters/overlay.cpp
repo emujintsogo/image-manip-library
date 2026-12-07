@@ -1,39 +1,34 @@
-#include "filters/overlay.h"
+#include "img/filters/overlay.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <stdexcept>
 
-ColorOverlayFilter::ColorOverlayFilter(Pixel color, float alpha)
-    : overlay_color_(color), alpha_(alpha) {
-    if (!std::isfinite(alpha_) || alpha_ < 0.0f || alpha_ > 1.0f) {
-        throw std::invalid_argument("Alpha must be between 0 and 1");
+namespace img {
+
+ColorOverlayFilter::ColorOverlayFilter(RGB color, Opacity opacity)
+    : overlay_color_(color), opacity_(opacity) {}
+
+Image<RGB> ColorOverlayFilter::operator()(const Image<RGB>& image) const {
+    if (image.empty()) {
+        return {};
     }
-}
 
-Image ColorOverlayFilter::operator()(const Image& image) const {
-    Image output(image.width(), image.height());
+    Image<RGB> output(image.width(), image.height());
+    const float alpha = opacity_.value();
 
     std::ranges::transform(
-        image.pixels(),
-        output.pixels().begin(),
-        [this](const Pixel& pixel) {
-            auto r = static_cast<std::uint8_t>(
-                std::lround(pixel.r * (1.0f - alpha_) + overlay_color_.r * alpha_)
-            );
+        image.pixels(), output.pixels().begin(), [this, alpha](const RGB& pixel) {
+            const auto blend = [alpha](std::uint8_t channel, std::uint8_t overlay_channel) {
+                return static_cast<std::uint8_t>(
+                    std::lround(channel * (1.0f - alpha) + overlay_channel * alpha));
+            };
 
-            auto g = static_cast<std::uint8_t>(
-                std::lround(pixel.g * (1.0f - alpha_) + overlay_color_.g * alpha_)
-            );
-
-            auto b = static_cast<std::uint8_t>(
-                std::lround(pixel.b * (1.0f - alpha_) + overlay_color_.b * alpha_)
-            );
-
-            return Pixel{r, g, b};
-        }
-    );
+            return RGB{blend(pixel.r(), overlay_color_.r()), blend(pixel.g(), overlay_color_.g()),
+                       blend(pixel.b(), overlay_color_.b())};
+        });
 
     return output;
 }
+
+} // namespace img
