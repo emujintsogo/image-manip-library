@@ -7,9 +7,13 @@ Final project for COMS4995W-002 Design using C++, Fall 2026.
 
 ```text
 .
-├── include/       # Public headers
+├── assets/        # Sample input/output images for demos
+├── cmake/         # Compiler warnings, sanitizers, and static analyzer modules
+├── examples/      # Runnable example and demo executables
+├── external/      # Vendored third-party headers (stb_image)
+├── include/       # Public C++20 headers (namespace img)
 ├── src/           # Library implementation
-├── tests/         # Unit tests
+├── tests/         # GoogleTest unit test suite
 ├── CMakeLists.txt
 └── README.md
 ```

@@ -196,7 +196,7 @@ if(BUILD_TESTING)
     )
 
     add_executable(demo_grayscale
-        tests/demo_grayscale.cpp
+        examples/demo_grayscale.cpp
     )
 
     target_link_libraries(demo_grayscale
@@ -204,7 +204,7 @@ if(BUILD_TESTING)
     )
 
     add_executable(demo_overlay
-        tests/demo_overlay.cpp
+        examples/demo_overlay.cpp
     )
 
     target_link_libraries(demo_overlay
