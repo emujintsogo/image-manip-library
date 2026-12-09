@@ -197,17 +197,8 @@ TEST(ConvolveTest, HandComputed3x3CenterAndCornersAcrossBorderPolicies) {
         }
     }
 
-    const img::FixedKernel<3, 3> kernel(std::array<float, 9>{
-        0.0F,
-        0.25F,
-        0.0F, //
-        0.0F,
-        0.50F,
-        0.25F, //
-        0.0F,
-        0.00F,
-        0.0F, //
-    });
+    const img::FixedKernel<3, 3> kernel(
+        std::array<float, 9>{0.0F, 0.25F, 0.0F, 0.0F, 0.50F, 0.25F, 0.0F, 0.00F, 0.0F});
 
     const auto clamped = img::convolve(src, kernel, img::ClampBorder{});
     EXPECT_EQ(clamped(1, 1), img::Gray{45});
