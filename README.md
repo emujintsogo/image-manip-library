@@ -1,60 +1,33 @@
 # Image Manipulation Library
-A C++20 image manipulation library for loading, processing, and transforming images.
+
+A C++20 library for loading, storing, transforming, and processing pixel images.
 
 Final project for COMS4995W-002 Design using C++, Fall 2026.
 
-## Project Structure
-
-```text
-.
-├── include/       # Public headers
-├── src/           # Library implementation
-├── tests/         # Unit tests
-├── CMakeLists.txt
-└── README.md
-```
-
-## Requirements
-
-- C++20 compatible compiler
-- CMake 3.20 or later
 
 ## Build
 
-Clone the repository:
-
-```bash
-git clone <repository-url>
-cd image-manip
-```
-
-Configure the project:
+Requirements: a C++20 compiler and CMake 3.20 or later.
 
 ```bash
 cmake -S . -B build
-```
-
-Compile:
-
-```bash
 cmake --build build
 ```
 
-## Running Tests
+For a project linking this repository as a CMake subdirectory:
 
-Build the project first:
-
-```bash
-cmake --build build
+```cmake
+target_link_libraries(your_target PRIVATE image-manip)
 ```
 
-Run all tests:
+## Tests
 
 ```bash
-cd build
-ctest --output-on-failure
+ctest --test-dir build --output-on-failure
 ```
 
-## Contributing
+## Documentation
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for branch, pull request, commit, code style, and testing conventions.
+- [Tutorial](docs/tutorial.md) - loading, editing, transforms, views, and pipelines
+- [Manual](docs/manual.md) - public headers, types, concepts, filters, and exceptions
+- [Design](docs/design.md) - design decisions
