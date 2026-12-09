@@ -80,7 +80,7 @@ apply_virtual_chain(const img::Image<img::RGB>& src,
         }
     }
     return total;
-}-------------------------------------------------------------------------
+}
 
 void BM_Design_Fused_OverlayBright_RGB(benchmark::State& state) {
     const auto w = static_cast<std::size_t>(state.range(0));
