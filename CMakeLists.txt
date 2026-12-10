@@ -176,6 +176,16 @@ if(BUILD_TESTING)
 
     gtest_discover_tests(test_convolve)
 
+    add_executable(test_gaussian
+        tests/test_gaussian.cpp
+    )
+
+    target_link_libraries(test_gaussian
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
+    )
+
+    gtest_discover_tests(test_gaussian)
+
     # Build the examples and demos
     add_executable(copy_image
         examples/copy_image.cpp
