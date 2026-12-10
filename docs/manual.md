@@ -83,6 +83,9 @@ The library includes:
 
 ```cpp
 template <typename P> concept Pixel;
+template <typename P> concept BytePixel;
+template <typename P> concept RgbPixel;
+template <typename P> concept AlphaPixel;
 
 template <Pixel P>
 inline constexpr std::size_t color_channels_v;
