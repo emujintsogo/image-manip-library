@@ -318,4 +318,18 @@ if(IMAGE_MANIP_BUILD_BENCHMARKS)
         message(STATUS "CImg benchmarks disabled or CImg.h not found (set -DIMAGE_MANIP_FETCH_CIMG=ON to fetch)")
         target_compile_definitions(bench_image PRIVATE IMAGE_MANIP_HAS_CIMG=0)
     endif()
+
+    # Neuroimaging benchmark (#46): needs OpenCV, and has its own timing and flags
+    if(IMAGE_MANIP_BENCH_OPENCV AND OpenCV_FOUND)
+        add_executable(bench_neuro
+            benchmarks/neuro/bench_neuro.cpp
+        )
+
+        target_include_directories(bench_neuro SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
+        target_link_libraries(bench_neuro
+            PRIVATE image-manip image_manip_warnings image_manip_options ${OpenCV_LIBS}
+        )
+    else()
+        message(STATUS "OpenCV not found: skipping bench_neuro")
+    endif()
 endif()
