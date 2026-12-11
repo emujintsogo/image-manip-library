@@ -164,6 +164,41 @@ The overlay API uses a strong `Opacity` type and blends each RGB channel indepen
 `Flip` and `Rotate90` return new images. They do not mutate the source and can therefore
 fit into pipelines.
 
+## Convolution and Gaussian blur design
+
+### Kernel representation
+
+Fixed kernels use compile-time dimensions and weights, while `DynamicKernel` stores
+runtime dimensions and weights. Both require positive odd width and height values.
+They share `width`, `height`, `radius_x`, `radius_y`, and weighted indexing operations,
+which lets convolution accept custom kernel types through `Kernel2D`.
+
+Weight normalization is kernel-specific. The `Kernel2D` concept defines the interface;
+it does not enforce that smoothing kernels sum to a particular value.
+
+### Convolution result and precision
+
+`convolve` accumulates every channel in `float` and converts once to the result pixel
+type. The default result is the input pixel type. An explicit output type is supported
+when it has the same channel count.
+
+The result is written to a newly allocated image. Source reads therefore never observe
+partially written output values.
+
+### Gaussian implementation
+
+Gaussian blur uses separable 1D row and column kernels instead of a direct 2D kernel.
+The one-dimensional weights are symmetric and normalized. Weight construction uses
+`double` for the initial Gaussian calculation, while the convolution pass stores them
+as `float`.
+
+The horizontal pass uses a floating-point intermediate pixel with the same channel
+count. The vertical pass then converts to the original pixel type. This avoids repeated
+integer conversion and keeps enough precision for 8-bit and floating-point output.
+
+Separable convolution matches direct 2D convolution for symmetric Gaussian kernels.
+Gaussian blur is an image filter because each output pixel depends on neighboring source
+pixels.
 
 ## Non-owning view design
 

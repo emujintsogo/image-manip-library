@@ -151,6 +151,38 @@ const img::Image<img::RGB> result =
 This example starts with an empty image. For a non-empty image, the filter produces
 a new RGB image. `Opacity` rejects values outside `[0.0F, 1.0F]`.
 
+## Apply Gaussian blur
+
+```cpp
+#include "img/filters/gaussian.h"
+#include "img/pipeline.h"
+#include "img/pixel.h"
+#include "img/types.h"
+
+const img::Image<img::RGB> image(32, 24);
+const auto blurred =
+    image | img::GaussianBlur{img::Sigma{1.5}};
+```
+
+`Sigma` must be finite and positive. The implementation builds normalized
+1D row and column kernels and applies them in two passes. For a symmetric Gaussian,
+this is equivalent to direct 2D convolution.
+
+Select a border policy:
+
+```cpp
+#include "img/border.h"
+#include "img/filters/gaussian.h"
+#include "img/types.h"
+
+const img::GaussianBlur blur{
+    img::Sigma{2.0},
+    img::ReflectBorder{},
+};
+```
+
+Gaussian blur preserves the input pixel type and returns a new image. 
+
 ## Flip and rotate
 
 ```cpp
