@@ -71,6 +71,8 @@ Testing/
 .idea/
 
 # Test images
+assets/output.jpg
+assets/output/*
 examples/output.jpg
 examples/output/*
 output*

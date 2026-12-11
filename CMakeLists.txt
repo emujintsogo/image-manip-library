@@ -166,6 +166,26 @@ if(BUILD_TESTING)
 
     gtest_discover_tests(test_view)
 
+    add_executable(test_convolve
+        tests/test_convolve.cpp
+    )
+
+    target_link_libraries(test_convolve
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
+    )
+
+    gtest_discover_tests(test_convolve)
+
+    add_executable(test_gaussian
+        tests/test_gaussian.cpp
+    )
+
+    target_link_libraries(test_gaussian
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
+    )
+
+    gtest_discover_tests(test_gaussian)
+
     # Build the examples and demos
     add_executable(copy_image
         examples/copy_image.cpp
@@ -176,7 +196,7 @@ if(BUILD_TESTING)
     )
 
     add_executable(demo_grayscale
-        tests/demo_grayscale.cpp
+        examples/demo_grayscale.cpp
     )
 
     target_link_libraries(demo_grayscale
@@ -184,7 +204,7 @@ if(BUILD_TESTING)
     )
 
     add_executable(demo_overlay
-        tests/demo_overlay.cpp
+        examples/demo_overlay.cpp
     )
 
     target_link_libraries(demo_overlay

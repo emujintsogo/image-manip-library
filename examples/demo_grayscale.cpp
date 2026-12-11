@@ -16,8 +16,8 @@ int main(int argc, char* argv[]) {
             return 1;
         }
 
-        const char* input_path = args.size() < 2 ? "examples/test-image.jpg" : args[1];
-        const char* output_path = args.size() == 3 ? args[2] : "examples/output.jpg";
+        const char* input_path = args.size() < 2 ? "assets/test-image.jpg" : args[1];
+        const char* output_path = args.size() == 3 ? args[2] : "assets/output.jpg";
 
         const auto result = img::load<img::RGB>(input_path) | img::Grayscale{};
         img::save(result, output_path);
