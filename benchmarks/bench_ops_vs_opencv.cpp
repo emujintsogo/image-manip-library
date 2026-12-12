@@ -387,7 +387,8 @@ void register_res_bench(const char* name, void (*fn)(benchmark::State&)) {
     benchmark::RegisterBenchmark(name, fn)
         ->Args({1920, 1080})
         ->Args({3840, 2160})
-        ->Unit(benchmark::kMillisecond);
+        ->Unit(benchmark::kMillisecond)
+        ->UseRealTime();
 }
 
 } // namespace
