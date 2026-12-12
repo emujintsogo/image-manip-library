@@ -40,6 +40,14 @@ TIME_UNIT_TO_MS = {
 }
 
 
+def canonical_run_name(run_name: str) -> str:
+    """Strip Google Benchmark timing suffixes such as /real_time."""
+    for suffix in ("/real_time", "/manual_time"):
+        if run_name.endswith(suffix):
+            return run_name[: -len(suffix)]
+    return run_name
+
+
 def load_benchmarks(json_path: Path) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     """Load Google Benchmark JSON, preferring median aggregates over raw runs."""
     data = json.loads(json_path.read_text(encoding="utf-8"))
@@ -49,25 +57,25 @@ def load_benchmarks(json_path: Path) -> tuple[dict[str, Any], dict[str, dict[str
     for entry in data.get("benchmarks", []):
         run_type = entry.get("run_type", "iteration")
         if run_type == "iteration":
-            key = entry["run_name"]
-            records[key] = normalize_entry(entry)
+            key = canonical_run_name(entry["run_name"])
+            records[key] = normalize_entry(entry, key)
 
     for entry in data.get("benchmarks", []):
         if entry.get("run_type") == "aggregate" and entry.get("aggregate_name") == "median":
-            key = entry["run_name"]
-            records[key] = normalize_entry(entry)
+            key = canonical_run_name(entry["run_name"])
+            records[key] = normalize_entry(entry, key)
 
     return context, records
 
 
-def normalize_entry(entry: dict[str, Any]) -> dict[str, Any]:
+def normalize_entry(entry: dict[str, Any], name: str) -> dict[str, Any]:
     unit = entry.get("time_unit", "ms")
     scale = TIME_UNIT_TO_MS.get(unit, 1.0)
     real_ms = float(entry["real_time"]) * scale
     mpx_s = float(entry["items_per_second"]) / 1e6 if "items_per_second" in entry else None
     gb_s = float(entry["bytes_per_second"]) / 1e9 if "bytes_per_second" in entry else None
     return {
-        "name": entry["run_name"],
+        "name": name,
         "real_ms": real_ms,
         "real_raw": float(entry["real_time"]),
         "unit": unit,
@@ -131,6 +139,7 @@ def plot_ops_vs_opencv(
     ax.set_title(f"{pixel_suffix} Operations vs. OpenCV — {res_label}")
     ax.set_xticks(x)
     ax.set_xticklabels([display for _, display in ops])
+    ax.margins(y=0.12)
     ax.legend()
     ax.grid(axis="y", linestyle="--", alpha=0.4)
     fig.tight_layout()
@@ -174,6 +183,7 @@ def plot_fusion_and_polymorphism(
         add_bar_labels(ax, bars, "{:.2f} ms")
         ax.set_ylabel("Median Time (ms, lower is better)")
         ax.set_title(title)
+        ax.margins(y=0.12)
         ax.grid(axis="y", linestyle="--", alpha=0.4)
 
     fig.suptitle(f"Loop Fusion vs. Eager Passes vs. Virtual Dispatch — {res_label}", y=1.02)
@@ -219,6 +229,7 @@ def plot_view_and_zero_overhead(
     ax.set_xticklabels([name for name, _, _ in view_pairs])
     ax.set_ylabel("Median Time (ms, lower is better)")
     ax.set_title("Zero-Copy View vs. Eager Copy + Read")
+    ax.margins(y=0.12)
     ax.legend()
     ax.grid(axis="y", linestyle="--", alpha=0.4)
 
@@ -229,6 +240,7 @@ def plot_view_and_zero_overhead(
     add_bar_labels(ax, gbars, "{:.2f} ms")
     ax.set_ylabel("Median Time (ms, lower is better)")
     ax.set_title("Zero-Overhead Abstraction Check")
+    ax.margins(y=0.12)
     ax.grid(axis="y", linestyle="--", alpha=0.4)
 
     fig.suptitle(f"ImageView Tradeoffs & Zero-Overhead Check — {res_label}", y=1.02)
