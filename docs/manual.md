@@ -10,6 +10,10 @@
 | [`img/view.h`](../include/img/view.h) | Non-owning `ImageView<T>` and view operations |
 | [`img/io.h`](../include/img/io.h) | Image loading and saving |
 | [`img/pipeline.h`](../include/img/pipeline.h) | Pipeline concepts and `operator\|` overloads |
+| [`img/border.h`](../include/img/border.h) | Border policies for convolution |
+| [`img/kernel.h`](../include/img/kernel.h) | Fixed and dynamic convolution kernels |
+| [`img/filters/convolve.h`](../include/img/filters/convolve.h) | Generic 2D convolution |
+| [`img/filters/gaussian.h`](../include/img/filters/gaussian.h) | Separable Gaussian blur |
 | [`img/filters/brightness.h`](../include/img/filters/brightness.h) | `Brightness` point filter |
 | [`img/filters/grayscale.h`](../include/img/filters/grayscale.h) | `Grayscale` point filter |
 | [`img/filters/overlay.h`](../include/img/filters/overlay.h) | `ColorOverlayFilter` |
@@ -374,3 +378,239 @@ struct Rotate90 {
 
 The result dimensions are `(height, width)`. It throws `std::invalid_argument` for an invalid
 `Direction`. Empty images remain empty.
+
+## Border policies
+
+### `img::BorderPolicy`
+
+```cpp
+template <typename B>
+concept BorderPolicy =
+    std::regular<B> &&
+    requires(const B& policy, std::ptrdiff_t coord, std::ptrdiff_t extent) {
+        { policy(coord, extent) } -> std::same_as<std::ptrdiff_t>;
+    };
+```
+
+The policy maps an out-of-range coordinate to an in-range coordinate. `extent` must
+be positive.
+
+### `img::ClampBorder`
+
+```cpp
+struct ClampBorder {
+    std::ptrdiff_t operator()(std::ptrdiff_t coord,
+                              std::ptrdiff_t extent) const noexcept;
+};
+```
+
+Repeats the nearest edge coordinate.
+
+### `img::ReflectBorder`
+
+```cpp
+struct ReflectBorder {
+    std::ptrdiff_t operator()(std::ptrdiff_t coord,
+                              std::ptrdiff_t extent) const noexcept;
+};
+```
+
+Reflects coordinates across image edges.
+
+### `img::WrapBorder`
+
+```cpp
+struct WrapBorder {
+    std::ptrdiff_t operator()(std::ptrdiff_t coord,
+                              std::ptrdiff_t extent) const noexcept;
+};
+```
+
+Wraps coordinates periodically.
+
+## Convolution kernels
+
+### `img::Kernel2D`
+
+```cpp
+template <typename K>
+concept Kernel2D = requires(const K& k,
+                            std::ptrdiff_t kx,
+                            std::ptrdiff_t ky) {
+    { k.width() } -> std::same_as<std::ptrdiff_t>;
+    { k.height() } -> std::same_as<std::ptrdiff_t>;
+    { k.radius_x() } -> std::same_as<std::ptrdiff_t>;
+    { k.radius_y() } -> std::same_as<std::ptrdiff_t>;
+    { k(kx, ky) } -> std::convertible_to<float>;
+};
+```
+
+Kernel widths and heights must be positive odd integers.
+
+### `img::FixedKernel<W, H>`
+
+```cpp
+template <std::size_t W, std::size_t H>
+class FixedKernel;
+
+constexpr FixedKernel() = default;
+constexpr explicit FixedKernel(
+    const std::array<float, W * H>& weights) noexcept;
+
+std::ptrdiff_t width() const noexcept;
+std::ptrdiff_t height() const noexcept;
+std::ptrdiff_t radius_x() const noexcept;
+std::ptrdiff_t radius_y() const noexcept;
+float operator()(std::ptrdiff_t kx, std::ptrdiff_t ky) const noexcept;
+float at(std::ptrdiff_t kx, std::ptrdiff_t ky) const;
+```
+
+`W` and `H` must be positive odd compile-time sizes. `at()` throws
+`std::out_of_range` outside the kernel. The call operator requires valid coordinates
+and uses an assertion.
+
+### `img::DynamicKernel`
+
+```cpp
+DynamicKernel(std::ptrdiff_t width,
+              std::ptrdiff_t height,
+              std::vector<float> weights);
+DynamicKernel(std::ptrdiff_t width,
+              std::ptrdiff_t height,
+              float fill = 0.0F);
+
+std::ptrdiff_t width() const noexcept;
+std::ptrdiff_t height() const noexcept;
+std::ptrdiff_t radius_x() const noexcept;
+std::ptrdiff_t radius_y() const noexcept;
+float operator()(std::ptrdiff_t kx, std::ptrdiff_t ky) const noexcept;
+float at(std::ptrdiff_t kx, std::ptrdiff_t ky) const;
+```
+
+Width and height must be positive odd integers. Construction throws
+`std::invalid_argument` for even, negative, or mismatched dimensions/weights and
+`std::length_error` if dimensions overflow `std::size_t`. `at()` throws
+`std::out_of_range` for invalid coordinates.
+
+### Kernel helpers
+
+```cpp
+FixedKernel<1, 1> identity() noexcept;
+DynamicKernel box(std::ptrdiff_t n);
+```
+
+`identity()` returns a single weight of `1.0F`. `box(n)` requires a positive odd
+`n` and returns equal weights of `1 / (n * n)`. Invalid `n` throws
+`std::invalid_argument`.
+
+## Convolution
+
+### `convolve`
+
+```cpp
+template <typename OutPixel = void,
+          Pixel P,
+          Kernel2D K,
+          BorderPolicy B = ClampBorder>
+Image<std::conditional_t<std::is_void_v<OutPixel>, P, OutPixel>>
+convolve(ImageView<const P> src, const K& kernel, B border = B{});
+
+template <typename OutPixel = void,
+          Pixel P,
+          Kernel2D K,
+          BorderPolicy B = ClampBorder>
+Image<std::conditional_t<std::is_void_v<OutPixel>, P, OutPixel>>
+convolve(const Image<P>& src, const K& kernel, B border = B{});
+```
+
+Convolution computes a 2D spatial cross-correlation:
+
+```text
+dst(x, y) =
+    sum(kernel(kx, ky) *
+        src(border(x + kx - radius_x), border(y + ky - radius_y)))
+```
+
+The source is read through `ImageView<const P>`. A new image is allocated, each
+channel is accumulated in `float`, and the result is converted once with
+`saturate_cast`.
+
+The explicit `OutPixel` template argument is optional. It must be a `Pixel` with the
+same channel count as `P`. Empty views and images produce an empty result.
+
+### `Convolve`
+
+```cpp
+template <Kernel2D K, BorderPolicy B = ClampBorder>
+struct Convolve {
+    K kernel;
+    B border{};
+
+    template <Pixel P>
+    Image<P> operator()(ImageView<const P> src) const;
+
+    template <Pixel P>
+    Image<P> operator()(const Image<P>& src) const;
+};
+```
+
+`Convolve<K, B>` is a reusable image filter and can be used with `operator|`.
+
+## Gaussian blur
+
+### `gaussian_1d_row`
+
+```cpp
+DynamicKernel gaussian_1d_row(Sigma sigma);
+```
+
+Returns a normalized odd-width horizontal Gaussian kernel.
+
+### `gaussian_1d_col`
+
+```cpp
+DynamicKernel gaussian_1d_col(Sigma sigma);
+```
+
+Returns a normalized odd-height vertical Gaussian kernel.
+
+### `gaussian_2d`
+
+```cpp
+DynamicKernel gaussian_2d(Sigma sigma);
+```
+
+Returns a normalized symmetric 2D Gaussian kernel. It throws `std::length_error` if
+the square kernel size overflows `std::size_t`.
+
+All Gaussian kernel helpers require `Sigma` to be finite and strictly positive.
+Invalid sigma is rejected by `Sigma` construction.
+
+### `GaussianBlur`
+
+```cpp
+template <BorderPolicy B = ClampBorder>
+struct GaussianBlur {
+    Sigma sigma{1.0};
+    B border{};
+
+    template <Pixel P>
+    Image<P> operator()(ImageView<const P> src) const;
+
+    template <Pixel P>
+    Image<P> operator()(const Image<P>& src) const;
+};
+
+GaussianBlur(Sigma) -> GaussianBlur<ClampBorder>;
+template <BorderPolicy B>
+GaussianBlur(Sigma, B) -> GaussianBlur<B>;
+```
+
+`GaussianBlur` is an image filter (not a point operation). It applies a horizontal
+1D kernel followed by a vertical 1D kernel. Both passes use the selected border
+policy.
+
+The horizontal pass accumulates into a floating-point intermediate pixel with the
+same channel count, and the vertical pass converts back to `P`. Empty input stays
+empty. Unsupported or invalid sigma values throw through `Sigma` or
+`std::length_error` for an excessive kernel radius.
