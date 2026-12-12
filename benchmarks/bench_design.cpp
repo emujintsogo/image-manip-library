@@ -12,9 +12,11 @@
 #include <benchmark/benchmark.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <memory>
 #include <vector>
@@ -55,14 +57,74 @@ apply_virtual_chain(const img::Image<img::RGB>& src,
     return dst;
 }
 
-[[nodiscard]] img::Image<img::Gray> raw_scalar_grayscale(const img::Image<img::RGB>& src) {
-    img::Image<img::Gray> dst(src.width(), src.height());
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-    const auto* in = reinterpret_cast<const std::uint8_t*>(src.data());
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-    auto* out = reinterpret_cast<std::uint8_t*>(dst.data());
-    const std::size_t count = src.size();
-    for (std::size_t i = 0; i < count; ++i) {
+[[nodiscard]] std::vector<std::uint8_t> raw_scalar_flip_h(const std::uint8_t* in, std::size_t w,
+                                                          std::size_t h) {
+    std::vector<std::uint8_t> out(w * h * 3U);
+    for (std::size_t y = 0; y < h; ++y) {
+        // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+        const std::uint8_t* src_row = in + (y * w * 3U);
+        std::uint8_t* dst_row = out.data() + (y * w * 3U);
+        for (std::size_t x = 0; x < w; ++x) {
+            const std::size_t src_off = (w - 1U - x) * 3U;
+            const std::size_t dst_off = x * 3U;
+            dst_row[dst_off] = src_row[src_off];
+            dst_row[dst_off + 1U] = src_row[src_off + 1U];
+            dst_row[dst_off + 2U] = src_row[src_off + 2U];
+        }
+        // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    }
+    return out;
+}
+
+[[nodiscard]] std::vector<std::uint8_t> raw_scalar_flip_v(const std::uint8_t* in, std::size_t w,
+                                                          std::size_t h) {
+    const std::size_t row_bytes = w * 3U;
+    std::vector<std::uint8_t> out(h * row_bytes);
+    for (std::size_t y = 0; y < h; ++y) {
+        // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+        const std::uint8_t* src_row = in + ((h - 1U - y) * row_bytes);
+        std::uint8_t* dst_row = out.data() + (y * row_bytes);
+        std::memcpy(dst_row, src_row, row_bytes);
+        // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    }
+    return out;
+}
+
+[[nodiscard]] std::vector<std::uint8_t> raw_scalar_rotate90_cw(const std::uint8_t* in,
+                                                               std::size_t w, std::size_t h) {
+    std::vector<std::uint8_t> out(w * h * 3U);
+    for (std::size_t y = 0; y < h; ++y) {
+        const std::size_t dst_x = h - 1U - y;
+        for (std::size_t x = 0; x < w; ++x) {
+            // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+            const std::size_t src_off = (y * w + x) * 3U;
+            const std::size_t dst_off = (x * h + dst_x) * 3U;
+            out[dst_off] = in[src_off];
+            out[dst_off + 1U] = in[src_off + 1U];
+            out[dst_off + 2U] = in[src_off + 2U];
+            // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+        }
+    }
+    return out;
+}
+
+[[nodiscard]] std::vector<std::uint8_t>
+raw_scalar_brightness(const std::uint8_t* in, std::size_t pixel_count, float amount) {
+    const std::size_t total_channels = pixel_count * 3U;
+    std::vector<std::uint8_t> out(total_channels);
+    const double delta = static_cast<double>(amount) * 255.0;
+    for (std::size_t i = 0; i < total_channels; ++i) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+        const double shifted = static_cast<double>(in[i]) + delta;
+        out[i] = static_cast<std::uint8_t>(std::clamp(std::round(shifted), 0.0, 255.0));
+    }
+    return out;
+}
+
+[[nodiscard]] std::vector<std::uint8_t> raw_scalar_grayscale(const std::uint8_t* in,
+                                                             std::size_t pixel_count) {
+    std::vector<std::uint8_t> out(pixel_count);
+    for (std::size_t i = 0; i < pixel_count; ++i) {
         // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic)
         const std::uint8_t r = in[i * 3U];
         const std::uint8_t g = in[i * 3U + 1U];
@@ -70,7 +132,26 @@ apply_virtual_chain(const img::Image<img::RGB>& src,
         out[i] = static_cast<std::uint8_t>(0.299 * r + 0.587 * g + 0.114 * b);
         // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
     }
-    return dst;
+    return out;
+}
+
+[[nodiscard]] std::vector<std::uint8_t>
+raw_scalar_overlay(const std::uint8_t* in, std::size_t pixel_count, img::RGB color, float alpha) {
+    std::vector<std::uint8_t> out(pixel_count * 3U);
+    for (std::size_t i = 0; i < pixel_count; ++i) {
+        // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+        const std::size_t off = i * 3U;
+        out[off] = static_cast<std::uint8_t>(std::lround(
+            static_cast<float>(in[off]) * (1.0F - alpha) + static_cast<float>(color.r()) * alpha));
+        out[off + 1U] = static_cast<std::uint8_t>(
+            std::lround(static_cast<float>(in[off + 1U]) * (1.0F - alpha) +
+                        static_cast<float>(color.g()) * alpha));
+        out[off + 2U] = static_cast<std::uint8_t>(
+            std::lround(static_cast<float>(in[off + 2U]) * (1.0F - alpha) +
+                        static_cast<float>(color.b()) * alpha));
+        // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    }
+    return out;
 }
 
 [[nodiscard]] int max_abs_diff_gray_images(const img::Image<img::Gray>& a,
@@ -366,14 +447,96 @@ void BM_Design_Rotate90CW_CopyThenRead_RGB(benchmark::State& state) {
     state.SetBytesProcessed(state.iterations() * px * static_cast<std::int64_t>(sizeof(img::RGB)));
 }
 
+void BM_Design_FlipH_RawPtr_RGB(benchmark::State& state) {
+    const auto w = static_cast<std::size_t>(state.range(0));
+    const auto h = static_cast<std::size_t>(state.range(1));
+    const auto src = img_bench::make_synthetic_rgb(w, h);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    const auto* in = reinterpret_cast<const std::uint8_t*>(src.data());
+
+    for (const auto _ : state) {
+        static_cast<void>(_);
+        auto out = raw_scalar_flip_h(in, w, h);
+        benchmark::DoNotOptimize(out.data());
+        benchmark::ClobberMemory();
+    }
+
+    const std::int64_t px = state.range(0) * state.range(1);
+    state.SetItemsProcessed(state.iterations() * px);
+    state.SetBytesProcessed(state.iterations() * px * static_cast<std::int64_t>(sizeof(img::RGB)) *
+                            2);
+}
+
+void BM_Design_FlipV_RawPtr_RGB(benchmark::State& state) {
+    const auto w = static_cast<std::size_t>(state.range(0));
+    const auto h = static_cast<std::size_t>(state.range(1));
+    const auto src = img_bench::make_synthetic_rgb(w, h);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    const auto* in = reinterpret_cast<const std::uint8_t*>(src.data());
+
+    for (const auto _ : state) {
+        static_cast<void>(_);
+        auto out = raw_scalar_flip_v(in, w, h);
+        benchmark::DoNotOptimize(out.data());
+        benchmark::ClobberMemory();
+    }
+
+    const std::int64_t px = state.range(0) * state.range(1);
+    state.SetItemsProcessed(state.iterations() * px);
+    state.SetBytesProcessed(state.iterations() * px * static_cast<std::int64_t>(sizeof(img::RGB)) *
+                            2);
+}
+
+void BM_Design_Rotate90CW_RawPtr_RGB(benchmark::State& state) {
+    const auto w = static_cast<std::size_t>(state.range(0));
+    const auto h = static_cast<std::size_t>(state.range(1));
+    const auto src = img_bench::make_synthetic_rgb(w, h);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    const auto* in = reinterpret_cast<const std::uint8_t*>(src.data());
+
+    for (const auto _ : state) {
+        static_cast<void>(_);
+        auto out = raw_scalar_rotate90_cw(in, w, h);
+        benchmark::DoNotOptimize(out.data());
+        benchmark::ClobberMemory();
+    }
+
+    const std::int64_t px = state.range(0) * state.range(1);
+    state.SetItemsProcessed(state.iterations() * px);
+    state.SetBytesProcessed(state.iterations() * px * static_cast<std::int64_t>(sizeof(img::RGB)) *
+                            2);
+}
+
+void BM_Design_Brightness_RawPtr_RGB(benchmark::State& state) {
+    const auto w = static_cast<std::size_t>(state.range(0));
+    const auto h = static_cast<std::size_t>(state.range(1));
+    const auto src = img_bench::make_synthetic_rgb(w, h);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    const auto* in = reinterpret_cast<const std::uint8_t*>(src.data());
+
+    for (const auto _ : state) {
+        static_cast<void>(_);
+        auto out = raw_scalar_brightness(in, src.size(), img_bench::kBrightnessAmount);
+        benchmark::DoNotOptimize(out.data());
+        benchmark::ClobberMemory();
+    }
+
+    const std::int64_t px = state.range(0) * state.range(1);
+    state.SetItemsProcessed(state.iterations() * px);
+    state.SetBytesProcessed(state.iterations() * px * static_cast<std::int64_t>(sizeof(img::RGB)) *
+                            2);
+}
+
 void BM_Design_Grayscale_RawPtr_RGB(benchmark::State& state) {
     const auto w = static_cast<std::size_t>(state.range(0));
     const auto h = static_cast<std::size_t>(state.range(1));
     const auto src = img_bench::make_synthetic_rgb(w, h);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    const auto* in = reinterpret_cast<const std::uint8_t*>(src.data());
 
     for (const auto _ : state) {
         static_cast<void>(_);
-        auto out = raw_scalar_grayscale(src);
+        auto out = raw_scalar_grayscale(in, src.size());
         benchmark::DoNotOptimize(out.data());
         benchmark::ClobberMemory();
     }
@@ -382,6 +545,27 @@ void BM_Design_Grayscale_RawPtr_RGB(benchmark::State& state) {
     state.SetItemsProcessed(state.iterations() * px);
     state.SetBytesProcessed(state.iterations() * px *
                             static_cast<std::int64_t>(sizeof(img::RGB) + sizeof(img::Gray)));
+}
+
+void BM_Design_Overlay_RawPtr_RGB(benchmark::State& state) {
+    const auto w = static_cast<std::size_t>(state.range(0));
+    const auto h = static_cast<std::size_t>(state.range(1));
+    const auto src = img_bench::make_synthetic_rgb(w, h);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    const auto* in = reinterpret_cast<const std::uint8_t*>(src.data());
+
+    for (const auto _ : state) {
+        static_cast<void>(_);
+        auto out =
+            raw_scalar_overlay(in, src.size(), img_bench::kOverlayColor, img_bench::kOverlayAlpha);
+        benchmark::DoNotOptimize(out.data());
+        benchmark::ClobberMemory();
+    }
+
+    const std::int64_t px = state.range(0) * state.range(1);
+    state.SetItemsProcessed(state.iterations() * px);
+    state.SetBytesProcessed(state.iterations() * px * static_cast<std::int64_t>(sizeof(img::RGB)) *
+                            2);
 }
 
 void register_design_res(const char* name, void (*fn)(benchmark::State&),
@@ -425,7 +609,12 @@ void register_design_benchmarks() {
     register_design_res("BM_Design_Rotate90CW_CopyThenRead_RGB",
                         &BM_Design_Rotate90CW_CopyThenRead_RGB);
 
+    register_design_res("BM_Design_FlipH_RawPtr_RGB", &BM_Design_FlipH_RawPtr_RGB);
+    register_design_res("BM_Design_FlipV_RawPtr_RGB", &BM_Design_FlipV_RawPtr_RGB);
+    register_design_res("BM_Design_Rotate90CW_RawPtr_RGB", &BM_Design_Rotate90CW_RawPtr_RGB);
+    register_design_res("BM_Design_Brightness_RawPtr_RGB", &BM_Design_Brightness_RawPtr_RGB);
     register_design_res("BM_Design_Grayscale_RawPtr_RGB", &BM_Design_Grayscale_RawPtr_RGB);
+    register_design_res("BM_Design_Overlay_RawPtr_RGB", &BM_Design_Overlay_RawPtr_RGB);
 }
 
 bool verify_design_benchmarks() {
@@ -484,11 +673,46 @@ bool verify_design_benchmarks() {
         ok = false;
     }
 
-    if (const int gray_diff = max_abs_diff_gray_images(src | gray, raw_scalar_grayscale(src));
-        gray_diff > 1) {
-        std::cerr << "[VERIFY FAIL] Grayscale raw pointer baseline mismatch (max_diff=" << gray_diff
-                  << ")\n";
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    const auto* raw_in = reinterpret_cast<const std::uint8_t*>(src.data());
+
+    const auto check_raw_rgb = [&ok](const char* name, const img::Image<img::RGB>& img_out,
+                                     const std::vector<std::uint8_t>& raw_out) {
+        if (raw_out.size() != img_out.size() * 3U ||
+            std::memcmp(img_out.data(), raw_out.data(), raw_out.size()) != 0) {
+            std::cerr << "[VERIFY FAIL] " << name << " raw pointer baseline mismatch\n";
+            ok = false;
+        }
+    };
+
+    check_raw_rgb("FlipH", flipped_copy, raw_scalar_flip_h(raw_in, src.width(), src.height()));
+    check_raw_rgb("FlipV", src | img::Flip{img::Axis::vertical},
+                  raw_scalar_flip_v(raw_in, src.width(), src.height()));
+    check_raw_rgb("Rotate90CW", rotated_copy,
+                  raw_scalar_rotate90_cw(raw_in, src.width(), src.height()));
+    check_raw_rgb("Brightness", src | bright,
+                  raw_scalar_brightness(raw_in, src.size(), kBrightnessAmount));
+    check_raw_rgb("Overlay", src | overlay,
+                  raw_scalar_overlay(raw_in, src.size(), kOverlayColor, kOverlayAlpha));
+
+    const auto img_gray = src | gray;
+    const auto raw_gray = raw_scalar_grayscale(raw_in, src.size());
+    if (raw_gray.size() != img_gray.size()) {
+        std::cerr << "[VERIFY FAIL] Grayscale raw pointer baseline size mismatch\n";
         ok = false;
+    } else {
+        const auto gray_pixels = img_gray.pixels();
+        int max_gray_diff = 0;
+        for (std::size_t i = 0; i < raw_gray.size(); ++i) {
+            const int d =
+                std::abs(static_cast<int>(gray_pixels[i].v()) - static_cast<int>(raw_gray[i]));
+            max_gray_diff = std::max(max_gray_diff, d);
+        }
+        if (max_gray_diff > 1) {
+            std::cerr << "[VERIFY FAIL] Grayscale raw pointer baseline mismatch (max_diff="
+                      << max_gray_diff << ")\n";
+            ok = false;
+        }
     }
 
     return ok;

@@ -122,7 +122,9 @@ inline constexpr float kBrightnessAmount = 0.1F;
 
 void register_ops_vs_opencv_benchmarks();
 void register_design_benchmarks();
+void register_external_benchmarks();
 [[nodiscard]] bool verify_ops_vs_opencv();
 [[nodiscard]] bool verify_design_benchmarks();
+[[nodiscard]] bool verify_external_benchmarks();
 
 } // namespace img_bench
