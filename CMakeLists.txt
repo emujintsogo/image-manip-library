@@ -10,6 +10,10 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(IMAGE_MANIP_WARNINGS_AS_ERRORS "Treat warnings as errors" OFF)
 option(IMAGE_MANIP_BUILD_BENCHMARKS "Build benchmark suite" OFF)
+option(IMAGE_MANIP_BENCH_OPENCV "Enable OpenCV benchmarks if OpenCV is found" ON)
+option(IMAGE_MANIP_BENCH_BOOST_GIL "Enable Boost.GIL benchmarks if Boost is found" ON)
+option(IMAGE_MANIP_BENCH_CIMG "Enable CImg benchmarks if CImg.h is found" ON)
+option(IMAGE_MANIP_FETCH_CIMG "Download pinned CImg.h for benchmarks if not installed" OFF)
 option(IMAGE_MANIP_ENABLE_SANITIZER_ADDRESS "Enable address sanitizer" OFF)
 option(IMAGE_MANIP_ENABLE_SANITIZER_LEAK "Enable leak sanitizer" OFF)
 option(IMAGE_MANIP_ENABLE_SANITIZER_UNDEFINED "Enable undefined behavior sanitizer" OFF)
@@ -212,12 +216,49 @@ if(BUILD_TESTING)
 endif()
 
 if(IMAGE_MANIP_BUILD_BENCHMARKS)
-    find_package(OpenCV QUIET COMPONENTS core imgproc)
+    if(IMAGE_MANIP_BENCH_OPENCV)
+        find_package(OpenCV QUIET COMPONENTS core imgproc)
+    endif()
+
+    if(IMAGE_MANIP_BENCH_BOOST_GIL)
+        find_package(Boost QUIET CONFIG)
+    endif()
+
+    set(IMAGE_MANIP_CIMG_DIR "")
+    if(IMAGE_MANIP_BENCH_CIMG)
+        find_path(IMAGE_MANIP_CIMG_INCLUDE_DIR NAMES CImg.h)
+        if(IMAGE_MANIP_CIMG_INCLUDE_DIR)
+            set(IMAGE_MANIP_CIMG_DIR "${IMAGE_MANIP_CIMG_INCLUDE_DIR}")
+        elseif(IMAGE_MANIP_FETCH_CIMG)
+            set(_cimg_fetch_dir "${CMAKE_BINARY_DIR}/_deps/cimg-src")
+            set(_cimg_header "${_cimg_fetch_dir}/CImg.h")
+            if(NOT EXISTS "${_cimg_header}")
+                file(MAKE_DIRECTORY "${_cimg_fetch_dir}")
+                message(STATUS "Downloading pinned CImg.h (v.4.1.1) for benchmarks...")
+                file(DOWNLOAD
+                    "https://raw.githubusercontent.com/GreycLab/CImg/v.4.1.1/CImg.h"
+                    "${_cimg_header}"
+                    STATUS _cimg_dl_status
+                    TLS_VERIFY ON
+                )
+                list(GET _cimg_dl_status 0 _cimg_dl_code)
+                if(NOT _cimg_dl_code EQUAL 0)
+                    list(GET _cimg_dl_status 1 _cimg_dl_msg)
+                    file(REMOVE "${_cimg_header}")
+                    message(WARNING "Failed to download CImg.h: ${_cimg_dl_msg}. Skipping CImg benchmarks.")
+                endif()
+            endif()
+            if(EXISTS "${_cimg_header}")
+                set(IMAGE_MANIP_CIMG_DIR "${_cimg_fetch_dir}")
+            endif()
+        endif()
+    endif()
 
     add_executable(bench_image
         benchmarks/bench_main.cpp
         benchmarks/bench_ops_vs_opencv.cpp
         benchmarks/bench_design.cpp
+        benchmarks/bench_external.cpp
         benchmarks/virtual_baseline.cpp
     )
 
@@ -226,13 +267,35 @@ if(IMAGE_MANIP_BUILD_BENCHMARKS)
         PRIVATE image-manip image_manip_warnings image_manip_options benchmark::benchmark
     )
 
-    if(OpenCV_FOUND)
+    if(IMAGE_MANIP_BENCH_OPENCV AND OpenCV_FOUND)
         message(STATUS "OpenCV ${OpenCV_VERSION} found: enabling OpenCV comparison benchmarks")
         target_include_directories(bench_image SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
         target_link_libraries(bench_image PRIVATE ${OpenCV_LIBS})
         target_compile_definitions(bench_image PRIVATE IMAGE_MANIP_HAS_OPENCV=1)
     else()
-        message(STATUS "OpenCV not found: building internal img:: benchmarks only")
+        message(STATUS "OpenCV benchmarks disabled or OpenCV not found")
         target_compile_definitions(bench_image PRIVATE IMAGE_MANIP_HAS_OPENCV=0)
+    endif()
+
+    if(IMAGE_MANIP_BENCH_BOOST_GIL AND Boost_FOUND)
+        if(TARGET Boost::headers)
+            target_link_libraries(bench_image PRIVATE Boost::headers)
+        else()
+            target_include_directories(bench_image SYSTEM PRIVATE ${Boost_INCLUDE_DIRS})
+        endif()
+        message(STATUS "Boost ${Boost_VERSION} found: enabling Boost.GIL comparison benchmarks")
+        target_compile_definitions(bench_image PRIVATE IMAGE_MANIP_HAS_BOOST_GIL=1)
+    else()
+        message(STATUS "Boost.GIL benchmarks disabled or Boost not found")
+        target_compile_definitions(bench_image PRIVATE IMAGE_MANIP_HAS_BOOST_GIL=0)
+    endif()
+
+    if(IMAGE_MANIP_BENCH_CIMG AND IMAGE_MANIP_CIMG_DIR)
+        message(STATUS "CImg found at ${IMAGE_MANIP_CIMG_DIR}: enabling CImg comparison benchmarks")
+        target_include_directories(bench_image SYSTEM PRIVATE "${IMAGE_MANIP_CIMG_DIR}")
+        target_compile_definitions(bench_image PRIVATE IMAGE_MANIP_HAS_CIMG=1 cimg_display=0 cimg_verbosity=0)
+    else()
+        message(STATUS "CImg benchmarks disabled or CImg.h not found (set -DIMAGE_MANIP_FETCH_CIMG=ON to fetch)")
+        target_compile_definitions(bench_image PRIVATE IMAGE_MANIP_HAS_CIMG=0)
     endif()
 endif()
