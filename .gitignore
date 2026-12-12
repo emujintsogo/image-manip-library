@@ -79,3 +79,7 @@ output*
 
 # Benchmark outputs
 results/
+
+# Neuroimaging benchmark: scan data and results (see benchmarks/neuro/README.md)
+benchmarks/neuro/data/
+benchmarks/neuro/results/

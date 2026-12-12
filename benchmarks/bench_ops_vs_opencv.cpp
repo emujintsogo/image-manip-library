@@ -434,6 +434,7 @@ bool verify_ops_vs_opencv() {
 #if !IMAGE_MANIP_HAS_OPENCV
     return true;
 #else
+    const int saved_threads = default_opencv_threads();
     cv::setNumThreads(1);
     const auto rgb = make_synthetic_rgb(128, 96);
     const auto g16 = make_synthetic_gray16(128, 96);
@@ -504,6 +505,7 @@ bool verify_ops_vs_opencv() {
               max_abs_diff_gray16(g16 | img::Brightness{kBrightnessAmount}, dst), 1);
     }
 
+    cv::setNumThreads(saved_threads);
     return ok;
 #endif
 }
