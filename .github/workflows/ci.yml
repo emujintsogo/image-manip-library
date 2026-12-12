@@ -74,3 +74,40 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  benchmarks-smoke:
+    name: ubuntu-latest / gcc (Benchmarks Smoke)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install OpenCV
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libopencv-dev
+
+      - name: Cache CMake _deps
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: ${{ runner.os }}-gcc-benchmarks-deps-${{ hashFiles('CMakeLists.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-gcc-benchmarks-deps-
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=gcc \
+            -DCMAKE_CXX_COMPILER=g++ \
+            -DBUILD_TESTING=OFF \
+            -DIMAGE_MANIP_BUILD_BENCHMARKS=ON \
+            -DIMAGE_MANIP_WARNINGS_AS_ERRORS=ON
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run Benchmark Self-Checks
+        run: ./build/bench_image --benchmark_filter='^$'

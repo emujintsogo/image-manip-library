@@ -59,6 +59,24 @@ if(BUILD_TESTING)
     include(GoogleTest)
 endif()
 
+if(IMAGE_MANIP_BUILD_BENCHMARKS)
+    # Download and configure Google Benchmark before enabling global static analyzers
+    # so third-party code is not linted
+    include(FetchContent)
+
+    set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+    set(BENCHMARK_ENABLE_GTEST_TESTS OFF CACHE BOOL "" FORCE)
+    set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+    set(BENCHMARK_ENABLE_WERROR OFF CACHE BOOL "" FORCE)
+
+    FetchContent_Declare(
+        googlebenchmark
+        URL https://github.com/google/benchmark/archive/refs/tags/v1.9.1.zip
+    )
+
+    FetchContent_MakeAvailable(googlebenchmark)
+endif()
+
 include(cmake/StaticAnalyzers.cmake)
 if(IMAGE_MANIP_ENABLE_CLANG_TIDY)
     # WarningsAsErrors is configured per-tier in .clang-tidy
@@ -211,4 +229,30 @@ if(BUILD_TESTING)
         PRIVATE image-manip image_manip_warnings image_manip_options
     )
 
+endif()
+
+if(IMAGE_MANIP_BUILD_BENCHMARKS)
+    find_package(OpenCV QUIET COMPONENTS core imgproc)
+
+    add_executable(bench_image
+        benchmarks/bench_main.cpp
+        benchmarks/bench_ops_vs_opencv.cpp
+        benchmarks/bench_design.cpp
+        benchmarks/virtual_baseline.cpp
+    )
+
+    target_include_directories(bench_image PRIVATE benchmarks)
+    target_link_libraries(bench_image
+        PRIVATE image-manip image_manip_warnings image_manip_options benchmark::benchmark
+    )
+
+    if(OpenCV_FOUND)
+        message(STATUS "OpenCV ${OpenCV_VERSION} found: enabling OpenCV comparison benchmarks")
+        target_include_directories(bench_image SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
+        target_link_libraries(bench_image PRIVATE ${OpenCV_LIBS})
+        target_compile_definitions(bench_image PRIVATE IMAGE_MANIP_HAS_OPENCV=1)
+    else()
+        message(STATUS "OpenCV not found: building internal img:: benchmarks only")
+        target_compile_definitions(bench_image PRIVATE IMAGE_MANIP_HAS_OPENCV=0)
+    endif()
 endif()
