@@ -11,8 +11,10 @@
 
 #include <benchmark/benchmark.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <vector>
@@ -69,6 +71,21 @@ apply_virtual_chain(const img::Image<img::RGB>& src,
         // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
     }
     return dst;
+}
+
+[[nodiscard]] int max_abs_diff_gray_images(const img::Image<img::Gray>& a,
+                                           const img::Image<img::Gray>& b) noexcept {
+    if (a.width() != b.width() || a.height() != b.height()) {
+        return 255;
+    }
+    const auto pa = a.pixels();
+    const auto pb = b.pixels();
+    int max_diff = 0;
+    for (std::size_t i = 0; i < pa.size(); ++i) {
+        const int d = std::abs(static_cast<int>(pa[i].v()) - static_cast<int>(pb[i].v()));
+        max_diff = std::max(max_diff, d);
+    }
+    return max_diff;
 }
 
 [[nodiscard]] std::uint64_t sum_view_channels(img::ImageView<const img::RGB> view) noexcept {
@@ -432,8 +449,14 @@ bool verify_design_benchmarks() {
         ok = false;
     }
 
-    if ((src | (overlay | bright | gray)) != (((src | overlay) | bright) | gray)) {
-        std::cerr << "[VERIFY FAIL] 3-stage Overlay|Brightness|Grayscale mismatch\n";
+    // img::Grayscale truncates a floating-point sum, so FMA contraction (-ffp-contract=fast
+    // on x86-64-v3) can shift exact integer sums by 1 ULP across the truncation boundary
+    // between fused and unfused loops.
+    const auto fused_3 = src | (overlay | bright | gray);
+    const auto unfused_3 = ((src | overlay) | bright) | gray;
+    if (const int diff_3 = max_abs_diff_gray_images(fused_3, unfused_3); diff_3 > 1) {
+        std::cerr << "[VERIFY FAIL] 3-stage Overlay|Brightness|Grayscale mismatch (max_diff="
+                  << diff_3 << ")\n";
         ok = false;
     }
 
@@ -461,8 +484,10 @@ bool verify_design_benchmarks() {
         ok = false;
     }
 
-    if ((src | gray) != raw_scalar_grayscale(src)) {
-        std::cerr << "[VERIFY FAIL] Grayscale raw pointer baseline mismatch\n";
+    if (const int gray_diff = max_abs_diff_gray_images(src | gray, raw_scalar_grayscale(src));
+        gray_diff > 1) {
+        std::cerr << "[VERIFY FAIL] Grayscale raw pointer baseline mismatch (max_diff=" << gray_diff
+                  << ")\n";
         ok = false;
     }
 
