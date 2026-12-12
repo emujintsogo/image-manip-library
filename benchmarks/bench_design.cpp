@@ -76,7 +76,8 @@ apply_virtual_chain(const img::Image<img::RGB>& src,
     for (std::ptrdiff_t y = 0; y < view.height(); ++y) {
         for (std::ptrdiff_t x = 0; x < view.width(); ++x) {
             const img::RGB& p = view(x, y);
-            total += p.r() + p.g() + p.b();
+            total += static_cast<std::uint64_t>(p.r()) + static_cast<std::uint64_t>(p.g()) +
+                     static_cast<std::uint64_t>(p.b());
         }
     }
     return total;
