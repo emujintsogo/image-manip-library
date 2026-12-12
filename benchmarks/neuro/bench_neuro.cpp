@@ -4,8 +4,8 @@
 // by default, on a synthetic head phantom the size of the MNI152 1 mm grid.
 //
 // Build (needs OpenCV; only the core module is used):
-//   cmake -S . -B build-bench -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
-//       -DIMAGE_MANIP_BUILD_BENCHMARKS=ON
+//   cmake -S . -B build-bench -DCMAKE_BUILD_TYPE=Release
+//       -DBUILD_TESTING=OFF -DIMAGE_MANIP_BUILD_BENCHMARKS=ON
 //   cmake --build build-bench --target bench_neuro
 // Run:
 //   ./build-bench/bench_neuro [default] [--data BASE] [--png DIR] [--allow-debug]
