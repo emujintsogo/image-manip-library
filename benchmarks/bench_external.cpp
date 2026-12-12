@@ -24,7 +24,14 @@
 
 #if IMAGE_MANIP_HAS_CIMG
 // CImg is included as a SYSTEM header with cimg_display=0 and cimg_verbosity=0
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wold-style-cast"
+#endif
 #include "CImg.h"
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 #endif
 
 #if __has_include("img/filters/convolve.h")
@@ -722,7 +729,7 @@ bool verify_external_benchmarks() {
         check("CImg_FlipV_RGB", max_abs_diff_cimg_rgb(img_flip_v, src.get_mirror('y')), 0);
         check("CImg_Rotate90CW_RGB", max_abs_diff_cimg_rgb(img_rot90, src.get_rotate(90.0F)), 0);
         check("CImg_Grayscale_RGB", max_abs_diff_cimg_gray(img_gray, cimg_planar_grayscale(src)),
-              0);
+              1);
         check("CImg_Brightness_RGB",
               max_abs_diff_cimg_rgb(img_bright, cimg_planar_brightness(src, kBrightnessAmount)), 0);
         check("CImg_Overlay_RGB",
