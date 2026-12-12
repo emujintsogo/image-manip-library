@@ -368,7 +368,11 @@ void BM_Design_Grayscale_RawPtr_RGB(benchmark::State& state) {
 
 void register_design_res(const char* name, void (*fn)(benchmark::State&),
                          benchmark::TimeUnit unit = benchmark::kMillisecond) {
-    benchmark::RegisterBenchmark(name, fn)->Args({1920, 1080})->Args({3840, 2160})->Unit(unit);
+    benchmark::RegisterBenchmark(name, fn)
+        ->Args({1920, 1080})
+        ->Args({3840, 2160})
+        ->Unit(unit)
+        ->UseRealTime();
 }
 
 } // namespace
@@ -445,16 +449,14 @@ bool verify_design_benchmarks() {
     }
 
     const auto flipped_copy = src | img::Flip{img::Axis::horizontal};
-    if (sum_view_channels(img::flip_view(src, img::Axis::horizontal)) !=
-        sum_view_channels(img::ImageView<const img::RGB>(flipped_copy))) {
-        std::cerr << "[VERIFY FAIL] FlipH view vs copy checksum mismatch\n";
+    if (img::materialize(img::flip_view(src, img::Axis::horizontal)) != flipped_copy) {
+        std::cerr << "[VERIFY FAIL] FlipH view vs copy pixel mismatch\n";
         ok = false;
     }
 
     const auto rotated_copy = src | img::Rotate90{img::Direction::clockwise};
-    if (sum_view_channels(img::rotate90_view(src, img::Direction::clockwise)) !=
-        sum_view_channels(img::ImageView<const img::RGB>(rotated_copy))) {
-        std::cerr << "[VERIFY FAIL] Rotate90CW view vs copy checksum mismatch\n";
+    if (img::materialize(img::rotate90_view(src, img::Direction::clockwise)) != rotated_copy) {
+        std::cerr << "[VERIFY FAIL] Rotate90CW view vs copy pixel mismatch\n";
         ok = false;
     }
 
