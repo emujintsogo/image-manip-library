@@ -2,9 +2,35 @@
 
 Times a 16-bit brain MRI display pipeline (intensity shift → window/level → gamma → 8-bit) in this library and in OpenCV, and checks every output voxel against a double-precision reference.
 
+## Reproduce everything
+
+Needs CMake, a C++20 compiler, OpenCV, and Python 3.12 or newer.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r benchmarks/neuro/requirements.txt
+.venv/bin/python benchmarks/neuro/reproduce.py
+```
+
+This downloads the scan and checks its SHA-256, builds in Release, runs the benchmark in 10 separate processes, and draws the charts. `results/sub-01/` then holds each run, the medians (`timings.txt`), how much each time varied (`spread.txt`), and the machine, compiler, versions, and commit (`environment.txt`).
+
+`bench_neuro` exits with an error if a result that should be exact isn't. The times depend on the machine, so compare the ratios. For reference, on an Apple M1 Pro (Apple clang 16, `-O3`, OpenCV 5.1.0, 1 thread), whole scan, slice by slice, lowest to highest of 10 processes:
+
+| Shift → window → gamma → 8-bit | Median | Range |
+| --- | --- | --- |
+| OpenCV, 4 calls | 14.1 ms | 14.0–14.2 ms |
+| OpenCV, same 16-bit table (`cv::LUT`, OpenCV 5) | 2.2 ms | 2.2–2.3 ms |
+| This library, 16-bit table | 2.3 ms | 2.3–2.5 ms |
+
+The rest of this page is the same thing step by step.
+
+## Tests
+
+`tests/test_neuro_display.cpp` checks the display pipeline for all 65,536 possible voxel values, and that the synthetic head is the same on every platform. It needs neither OpenCV nor the scan, so it runs with the other unit tests. To only check the benchmark's output, including OpenCV's, run `bench_neuro --reps 1`.
+
 ## Data
 
-The T1-weighted scan of subject `sub-01` from OpenNeuro [ds000001](https://openneuro.org/datasets/ds000001) (CC0, de-identified). `nifti_to_raw.py` needs `nibabel` and `numpy`.
+The T1-weighted scan of subject `sub-01` from OpenNeuro [ds000001](https://openneuro.org/datasets/ds000001) (CC0, de-identified). The Python scripts need the packages in `requirements.txt`.
 
 ```bash
 mkdir -p benchmarks/neuro/data
