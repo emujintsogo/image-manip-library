@@ -111,3 +111,6 @@ jobs:
 
       - name: Run Benchmark Self-Checks
         run: ./build/bench_image --benchmark_filter='^$'
+
+      - name: Check Neuroimaging Benchmark Output
+        run: ./build/bench_neuro --reps 1
