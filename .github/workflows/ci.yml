@@ -102,7 +102,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc \
             -DCMAKE_CXX_COMPILER=g++ \
-            -DBUILD_TESTING=OFF \
+            -DBUILD_TESTING=ON \
             -DIMAGE_MANIP_BUILD_BENCHMARKS=ON \
             -DIMAGE_MANIP_WARNINGS_AS_ERRORS=ON
 
@@ -114,3 +114,6 @@ jobs:
 
       - name: Check Neuroimaging Benchmark Output
         run: ./build/bench_neuro --reps 1
+
+      - name: Check Neuroimaging Memory Use
+        run: ctest --test-dir build -R NeuroMemory --no-tests=error --output-on-failure
