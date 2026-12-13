@@ -13,8 +13,11 @@ usage: python benchmarks/neuro/reproduce.py [--runs N] [--build-dir DIR] [--out 
      spread.txt           lowest, median, and highest time of each variant over the runs
      environment.txt      machine, compiler, library versions, and git commit
      *.png                the charts and the slice comparison
+5. Does the same for the proofs of concept, in a poc folder next to it, and checks
+   that reading the scan in C++ gives the same window and slice as Python and
+   bench_neuro did.
 
-Needs CMake, a C++20 compiler, OpenCV, and the packages in requirements.txt.
+Needs CMake, a C++20 compiler, OpenCV, zlib, and the packages in requirements.txt.
 """
 
 import argparse
@@ -79,8 +82,9 @@ def prepare_data():
 def build(build_dir):
     run("cmake", "-S", REPO, "-B", build_dir, "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=OFF",
         "-DIMAGE_MANIP_BUILD_BENCHMARKS=ON")
-    run("cmake", "--build", build_dir, "--target", "bench_neuro", "--parallel")
-    print("built", build_dir / "bench_neuro")
+    run("cmake", "--build", build_dir, "--parallel", "--target", "bench_neuro", "poc_fixes",
+        "poc_volume", "pipeline_example")
+    print("built in", build_dir)
 
 
 def environment(build_dir):
@@ -143,6 +147,32 @@ def spread(texts):
             f"(each one's own median)\n{header}\n" + "\n".join(rows) + "\n")
 
 
+def run_many(count, out, *command):
+    """Runs a command in separate processes, and saves what each printed and the medians."""
+    (out / "runs").mkdir(parents=True, exist_ok=True)
+    for old in (out / "runs").glob("run_*.txt"):
+        old.unlink()
+    texts = []
+    for i in range(1, count + 1):
+        print(f"{Path(command[0]).name}: run {i} of {count}", flush=True)
+        texts.append(run(*command))
+        (out / "runs" / f"run_{i:02}.txt").write_text(texts[-1])
+    (out / "spread.txt").write_text(spread(texts))
+    return combine(texts)
+
+
+def check_volume(poc, bench_slice):
+    """The C++ proof of concept has to agree with the Python converter and bench_neuro."""
+    info = dict(line.split(" ", 1) for line in (poc / "volume.txt").read_text().splitlines())
+    cpp = [int(n) for n in re.findall(r"\d+", info["auto_window"])]
+    python = [int(n) for n in Path(f"{BASE}.txt").read_text().split()[3:]]
+    if cpp != python:
+        sys.exit(f"the automatic window differs: C++ {cpp}, Python {python}")
+    if (poc / "volume_axial.png").read_bytes() != bench_slice.read_bytes():
+        sys.exit(f"{poc / 'volume_axial.png'} differs from {bench_slice}")
+    print("poc_volume: same window as Python, same slice as bench_neuro")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--runs", type=int, default=10, help="separate processes (default 10)")
@@ -156,25 +186,23 @@ def main():
     prepare_data()
     build(build_dir)
 
-    (out / "runs").mkdir(parents=True, exist_ok=True)
-    for old in (out / "runs").glob("run_*.txt"):
-        old.unlink()
-    texts = []
-    for i in range(1, args.runs + 1):
-        print(f"run {i} of {args.runs}", flush=True)
-        texts.append(run(build_dir / "bench_neuro", "--data", BASE, "--png", out))
-        (out / "runs" / f"run_{i:02}.txt").write_text(texts[-1])
-
-    (out / "timings.txt").write_text(combine(texts))
-    (out / "spread.txt").write_text(spread(texts))
+    timings = run_many(args.runs, out, build_dir / "bench_neuro", "--data", BASE, "--png", out)
+    (out / "timings.txt").write_text(timings)
     (out / "environment.txt").write_text(environment(build_dir))
     run(sys.executable, HERE / "plot_neuro_charts.py", "--timings", out / "timings.txt",
         "--data", BASE, "--out", out)
 
-    print()
-    print((out / "environment.txt").read_text())
-    print((out / "spread.txt").read_text())
-    print("results in", out)
+    poc = out.parent / "poc"
+    (poc / "fixes.txt").write_text(run_many(args.runs, poc, build_dir / "poc_fixes"))
+    run(build_dir / "pipeline_example", REPO / "assets" / "test-image.jpg", poc)
+    run(build_dir / "poc_volume", SCAN, poc)
+    check_volume(poc, out / "slice_exact.png")
+    run(sys.executable, HERE / "poc" / "plot_poc.py", "--dir", poc)
+    run(sys.executable, HERE / "poc" / "plot_library_table.py", "--out", poc)
+
+    for path in (out / "environment.txt", out / "spread.txt", poc / "spread.txt"):
+        print(f"\n{path.read_text()}")
+    print("results in", out, "and", poc)
 
 
 if __name__ == "__main__":

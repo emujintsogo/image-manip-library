@@ -4,7 +4,7 @@ Times a 16-bit brain MRI display pipeline (intensity shift → window/level → 
 
 ## Reproduce everything
 
-Needs CMake, a C++20 compiler, OpenCV, and Python 3.12 or newer.
+Needs CMake, a C++20 compiler, OpenCV, zlib, and Python 3.12 or newer.
 
 ```bash
 python3 -m venv .venv
@@ -22,11 +22,25 @@ This downloads the scan and checks its SHA-256, builds in Release, runs the benc
 | OpenCV, same 16-bit table (`cv::LUT`, OpenCV 5) | 2.2 ms | 2.2–2.3 ms |
 | This library, 16-bit table | 2.3 ms | 2.3–2.5 ms |
 
+It then does the same for the proofs of concept below, in `results/poc/`.
+
 The rest of this page is the same thing step by step.
+
+## Proofs of concept
+
+`poc/` holds the code behind the presentation's fixes and next steps. It isn't part of the library.
+
+| Program | What it shows |
+| --- | --- |
+| `poc_fixes` | A 256-entry table gives the same result as `img::Brightness`, about 6× faster. One-pass versions of `img::Flip` give the same result but aren't faster. |
+| `poc_volume` | Reads a `.nii.gz` scan in C++ into one 3D buffer. Axial, coronal and sagittal slices are views into it, and the display window is picked from the histogram, as `nifti_to_raw.py` does. |
+| `pipeline_example` | Runs point ops and an image filter on the test photo, for the pipeline figure. |
+
+The NIfTI reader only takes one unscaled int16 volume, and doesn't read the orientation: it assumes right-anterior-superior, which the sub-01 scan is.
 
 ## Tests
 
-`tests/test_neuro_display.cpp` checks the display pipeline for all 65,536 possible voxel values, and that the synthetic head is the same on every platform. It needs neither OpenCV nor the scan, so it runs with the other unit tests. To only check the benchmark's output, including OpenCV's, run `bench_neuro --reps 1`.
+`tests/test_neuro_display.cpp` checks the display pipeline for all 65,536 possible voxel values, and that the synthetic head is the same on every platform. `tests/test_neuro_poc.cpp` and `tests/test_neuro_nifti.cpp` cover the proofs of concept. None of them needs OpenCV or the scan, so they run with the other unit tests. To only check the benchmark's output, including OpenCV's, run `bench_neuro --reps 1`.
 
 ## Data
 
