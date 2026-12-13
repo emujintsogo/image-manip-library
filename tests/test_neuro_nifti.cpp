@@ -76,10 +76,10 @@ void expect_tiny_volume(const poc::Volume<poc::Gray16s>& volume) {
     EXPECT_EQ(volume.spacing().x_mm, 1.0F);
     EXPECT_EQ(volume.spacing().y_mm, 1.25F);
     EXPECT_EQ(volume.spacing().z_mm, 1.5F);
-    EXPECT_EQ(volume.axial(0)(0, 0).v(), -1000); // signed, so it isn't clipped
-    EXPECT_EQ(volume.axial(0)(2, 0).v(), 2);
-    EXPECT_EQ(volume.axial(0)(0, 1).v(), 3);
-    EXPECT_EQ(volume.axial(0)(2, 1).v(), 5);
+    EXPECT_EQ(volume.axial(0).at(0, 0).v(), -1000); // signed, so it isn't clipped
+    EXPECT_EQ(volume.axial(0).at(2, 0).v(), 2);
+    EXPECT_EQ(volume.axial(0).at(0, 1).v(), 3);
+    EXPECT_EQ(volume.axial(0).at(2, 1).v(), 5);
 }
 
 TEST_F(NiftiTest, ReadsVoxelsAndSpacing) { expect_tiny_volume(load(TinyNifti{}.bytes)); }
