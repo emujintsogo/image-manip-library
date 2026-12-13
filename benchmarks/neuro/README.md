@@ -40,7 +40,25 @@ The NIfTI reader only takes one unscaled int16 volume, and doesn't read the orie
 
 ## Tests
 
-`tests/test_neuro_display.cpp` checks the display pipeline for all 65,536 possible voxel values, and that the synthetic head is the same on every platform. `tests/test_neuro_poc.cpp` and `tests/test_neuro_nifti.cpp` cover the proofs of concept. None of them needs OpenCV or the scan, so they run with the other unit tests. To only check the benchmark's output, including OpenCV's, run `bench_neuro --reps 1`.
+`tests/test_neuro_display.cpp` checks the display pipeline for all 65,536 possible voxel values, and that the synthetic head is the same on every platform. `tests/test_neuro_poc.cpp` and `tests/test_neuro_nifti.cpp` cover the proofs of concept. None of them needs OpenCV or the scan, so they run with the other unit tests. `tests/test_neuro_memory.cpp` checks the memory use below; its comparison with OpenCV is only built when the benchmarks are too. To only check the benchmark's output, including OpenCV's, run `bench_neuro --reps 1`.
+
+## Memory
+
+What each route allocates on top of its 8-bit output, for a scan the size of sub-01 (160 × 192 × 192):
+
+| Shift → window → gamma → 8-bit | Slice by slice | Whole volume |
+| --- | --- | --- |
+| OpenCV, 4 calls | 122,880 bytes (one slice of floats, reused) | 23,592,960 bytes (a float per voxel) |
+| OpenCV, same 16-bit table (`cv::LUT`, OpenCV 5) | 65,536 bytes | 65,536 bytes |
+| This library, 16-bit table | 65,536 bytes | 65,536 bytes |
+
+The table has one byte for each possible 16-bit voxel, so its size doesn't depend on the image. To run the check, including OpenCV:
+
+```bash
+cmake -S . -B build-memory -DIMAGE_MANIP_BUILD_BENCHMARKS=ON
+cmake --build build-memory --target test_neuro_memory
+./build-memory/test_neuro_memory
+```
 
 ## Data
 

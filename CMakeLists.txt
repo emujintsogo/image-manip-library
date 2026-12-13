@@ -220,6 +220,30 @@ if(BUILD_TESTING)
 
     gtest_discover_tests(test_neuro_display)
 
+    # memory use of the benchmark's lookup table; the comparison with OpenCV is
+    # only built together with the benchmarks
+    add_executable(test_neuro_memory
+        tests/test_neuro_memory.cpp
+    )
+
+    target_include_directories(test_neuro_memory PRIVATE benchmarks/neuro)
+    target_link_libraries(test_neuro_memory
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
+    )
+
+    if(IMAGE_MANIP_BUILD_BENCHMARKS AND IMAGE_MANIP_BENCH_OPENCV)
+        find_package(OpenCV QUIET COMPONENTS core)
+    endif()
+    if(OpenCV_FOUND)
+        target_include_directories(test_neuro_memory SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
+        target_link_libraries(test_neuro_memory PRIVATE ${OpenCV_LIBS})
+        target_compile_definitions(test_neuro_memory PRIVATE IMAGE_MANIP_HAS_OPENCV=1)
+    else()
+        target_compile_definitions(test_neuro_memory PRIVATE IMAGE_MANIP_HAS_OPENCV=0)
+    endif()
+
+    gtest_discover_tests(test_neuro_memory)
+
     # the proofs of concept in benchmarks/neuro/poc
     add_executable(test_neuro_poc
         tests/test_neuro_poc.cpp
