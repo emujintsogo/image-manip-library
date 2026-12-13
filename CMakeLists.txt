@@ -208,6 +208,18 @@ if(BUILD_TESTING)
 
     gtest_discover_tests(test_gaussian)
 
+    # the neuroimaging benchmark's input and reference check (needs no OpenCV)
+    add_executable(test_neuro_display
+        tests/test_neuro_display.cpp
+    )
+
+    target_include_directories(test_neuro_display PRIVATE benchmarks/neuro)
+    target_link_libraries(test_neuro_display
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
+    )
+
+    gtest_discover_tests(test_neuro_display)
+
     # Build the examples and demos
     add_executable(copy_image
         examples/copy_image.cpp
