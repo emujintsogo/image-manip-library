@@ -8,13 +8,17 @@
 //       -DBUILD_TESTING=OFF -DIMAGE_MANIP_BUILD_BENCHMARKS=ON
 //   cmake --build build-bench --target bench_neuro
 // Run:
-//   ./build-bench/bench_neuro [default] [--data BASE] [--png DIR] [--allow-debug]
+//   ./build-bench/bench_neuro [default] [--data BASE] [--png DIR] [--reps N] [--allow-debug]
 //     default      OpenCV on its default thread count (otherwise 1; this library is
 //                  single-threaded)
 //     --data BASE  read BASE.u16 (little-endian uint16, Z slices of Y rows of X voxels)
 //                  and BASE.txt ("W H D SHIFT LO HI HEADMIN") instead of the phantom
 //     --png DIR    save the middle axial slice: exact, 8-bit first, and their difference
+//     --reps N     timed runs per variant (default 30); 1 is enough to only check the output
 //     --allow-debug  run even if built without NDEBUG (timings are then meaningless)
+// Exits with 1 if a variant that should match the reference exactly doesn't.
+
+#include "neuro_display.h"
 
 #include "img/filters/brightness.h"
 #include "img/filters/transform.h"
@@ -27,8 +31,8 @@
 #include <opencv2/core.hpp>
 
 #include <algorithm>
-#include <bit>
 #include <chrono>
+#include <cinttypes>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -36,10 +40,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <memory>
-#include <random>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -47,151 +48,29 @@
 
 namespace {
 
-struct Settings {
-    std::string source = "synthetic phantom";
-    std::size_t width = 182;
-    std::size_t height = 218;
-    std::size_t depth = 182;
-    int shift = 655;   // intensity shift, in raw units
-    double lo = 650.0; // window, in units after the shift
-    double hi = 3350.0;
-    double gamma = 0.6;           // < 1 lifts dark tissue
-    std::uint16_t head_min = 100; // raw voxels at or above this count as head
-};
-
-constexpr int kReps = 30;
-
-using Slice = img::Image<img::Gray16>;
-using Display = img::Image<img::Gray>;
-
-double sq(double v) { return v * v; }
-
-// T1-like head: air, scalp, skull, CSF, folded gray matter, white matter, plus noise
-std::vector<Slice> make_phantom(const Settings& s) {
-    std::mt19937 rng(42);
-    std::normal_distribution<double> noise(0.0, 40.0);
-    const double cx = static_cast<double>(s.width) / 2.0;
-    const double cy = static_cast<double>(s.height) / 2.0;
-    const double cz = static_cast<double>(s.depth) / 2.0;
-
-    std::vector<Slice> slices;
-    slices.reserve(s.depth);
-    for (std::size_t z = 0; z < s.depth; ++z) {
-        Slice slice(s.width, s.height);
-        for (std::size_t y = 0; y < s.height; ++y) {
-            for (std::size_t x = 0; x < s.width; ++x) {
-                const double xd = static_cast<double>(x);
-                const double yd = static_cast<double>(y);
-                const double zd = static_cast<double>(z);
-                // < 1 inside the head
-                const double r =
-                    std::sqrt(sq((xd - cx) / 80.0) + sq((yd - cy) / 100.0) + sq((zd - cz) / 85.0));
-                double v = 0.0;
-                if (r > 1.0) {
-                    v = std::abs(noise(rng)) * 0.5; // air
-                } else {
-                    if (r > 0.93) {
-                        v = 2600.0; // scalp and fat, bright on T1
-                    } else if (r > 0.88) {
-                        v = 200.0; // skull, dark on T1
-                    } else if (r > 0.83) {
-                        v = 600.0; // CSF
-                    } else if (r > 0.65) {
-                        v = 1500.0 + 250.0 * std::sin(0.35 * xd) * std::cos(0.3 * yd + 0.2 * zd);
-                    } else {
-                        v = 2200.0; // white matter
-                    }
-                    v += noise(rng);
-                }
-                slice(x, y) = img::Gray16{img::saturate_cast<std::uint16_t>(v)};
-            }
-        }
-        slices.push_back(std::move(slice));
-    }
-    return slices;
-}
-
-std::vector<Slice> load_raw(const std::string& base, Settings& s) {
-    static_assert(std::endian::native == std::endian::little, "raw slices are little-endian");
-
-    std::ifstream meta(base + ".txt");
-    if (!(meta >> s.width >> s.height >> s.depth >> s.shift >> s.lo >> s.hi >> s.head_min)) {
-        throw std::runtime_error("cannot read " + base + ".txt");
-    }
-
-    std::ifstream data(base + ".u16", std::ios::binary);
-    const auto bytes = static_cast<std::streamsize>(s.width * s.height * sizeof(img::Gray16));
-    std::vector<Slice> slices;
-    slices.reserve(s.depth);
-    for (std::size_t z = 0; z < s.depth; ++z) {
-        Slice slice(s.width, s.height);
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-        if (!data.read(reinterpret_cast<char*>(slice.data()), bytes)) {
-            throw std::runtime_error("cannot read slice " + std::to_string(z) + " of " + base +
-                                     ".u16");
-        }
-        slices.push_back(std::move(slice));
-    }
-    s.source = std::filesystem::path(base).filename().string();
-    return slices;
-}
-
-// reference result in double precision, which every variant is checked against
-std::uint8_t display_exact(std::uint16_t v, bool with_gamma, const Settings& s) {
-    const double shifted = std::min(static_cast<double>(v) + s.shift, 65535.0);
-    const double t = std::clamp((shifted - s.lo) / (s.hi - s.lo), 0.0, 1.0);
-    return img::saturate_cast<std::uint8_t>(255.0 * (with_gamma ? std::pow(t, s.gamma) : t));
-}
-
-// window/level then gamma, 16-bit in, 8-bit out
-struct WindowGamma {
-    double lo;
-    double hi;
-    double gamma;
-
-    [[nodiscard]] img::Gray operator()(const img::Gray16& p) const {
-        const double t = std::clamp((static_cast<double>(p.v()) - lo) / (hi - lo), 0.0, 1.0);
-        return img::Gray{img::saturate_cast<std::uint8_t>(255.0 * std::pow(t, gamma))};
-    }
-};
-
-// window/level only, 16-bit in, 8-bit out
-struct WindowLinear {
-    double lo;
-    double hi;
-
-    [[nodiscard]] img::Gray operator()(const img::Gray16& p) const {
-        const double t = std::clamp((static_cast<double>(p.v()) - lo) / (hi - lo), 0.0, 1.0);
-        return img::Gray{img::saturate_cast<std::uint8_t>(255.0 * t)};
-    }
-};
-
-// A Gray16 -> Gray point op has only 65,536 possible inputs, so it can be
-// evaluated once per input and then applied as one table lookup per voxel.
-template <typename Op> std::vector<img::Gray> tabulate(const Op& op) {
-    std::vector<img::Gray> table(65536);
-    for (std::size_t v = 0; v < table.size(); ++v) {
-        table[v] = op(img::Gray16{static_cast<std::uint16_t>(v)});
-    }
-    return table;
-}
-
-struct Lookup {
-    const img::Gray* table;
-
-    [[nodiscard]] img::Gray operator()(const img::Gray16& p) const noexcept { return table[p.v()]; }
-};
+using neuro::compare;
+using neuro::Display;
+using neuro::display_exact;
+using neuro::Error;
+using neuro::load_raw;
+using neuro::Lookup;
+using neuro::make_phantom;
+using neuro::Settings;
+using neuro::Slice;
+using neuro::tabulate;
+using neuro::WindowGamma;
+using neuro::WindowLinear;
 
 struct Timing {
     double median_ms;
     double min_ms;
 };
 
-template <typename F> Timing time_ms(F&& run) {
+template <typename F> Timing time_runs(int reps, F&& run) {
     run(); // warm-up
     std::vector<double> ms;
-    ms.reserve(kReps);
-    for (int i = 0; i < kReps; ++i) {
+    ms.reserve(static_cast<std::size_t>(reps));
+    for (int i = 0; i < reps; ++i) {
         const auto t0 = std::chrono::steady_clock::now();
         run();
         const auto t1 = std::chrono::steady_clock::now();
@@ -201,41 +80,28 @@ template <typename F> Timing time_ms(F&& run) {
     return {ms[ms.size() / 2], ms.front()};
 }
 
-struct Error {
-    int max_abs = 0;
-    std::size_t over_one = 0;
-    std::size_t total = 0;
-    std::size_t head_over_one = 0;
-    std::size_t head = 0;
-};
-
-// get(z, i) is voxel i of output slice z
-template <typename Get>
-Error compare(const std::vector<Slice>& in, const std::vector<std::uint8_t>& exact,
-              std::uint16_t head_min, Get get) {
-    Error e;
-    for (std::size_t z = 0; z < in.size(); ++z) {
-        const img::Gray16* src = in[z].data();
-        for (std::size_t i = 0; i < in[z].size(); ++i) {
-            const std::uint16_t v = src[i].v();
-            const int d = std::abs(static_cast<int>(get(z, i)) - static_cast<int>(exact[v]));
-            const bool in_head = v >= head_min;
-            e.max_abs = std::max(e.max_abs, d);
-            e.total += 1;
-            e.head += in_head ? 1U : 0U;
-            if (d > 1) {
-                e.over_one += 1;
-                e.head_over_one += in_head ? 1U : 0U;
-            }
-        }
-    }
-    return e;
-}
-
 cv::Mat wrap(const Slice& s) {
     // same buffer, no copy: Image<Gray16> is contiguous row-major 16-bit
     return {static_cast<int>(s.height()), static_cast<int>(s.width()), CV_16UC1,
             const_cast<img::Gray16*>(s.data())}; // NOLINT(cppcoreguidelines-pro-type-const-cast)
+}
+
+// the same table, as the Mat that cv::LUT takes
+cv::Mat wrap(std::vector<img::Gray>& table) {
+    return {1, static_cast<int>(table.size()), CV_8UC1, table.data()};
+}
+
+// OpenCV 5's cv::LUT also takes 16-bit input with a 65,536-entry table; older
+// versions only take 8-bit input, and throw
+bool lut_takes_16_bit() {
+    try {
+        std::vector<img::Gray> table(65536);
+        cv::Mat out;
+        cv::LUT(cv::Mat(1, 1, CV_16UC1, cv::Scalar(0)), wrap(table), out);
+        return true;
+    } catch (const cv::Exception&) {
+        return false;
+    }
 }
 
 Display to_display(const cv::Mat& m) {
@@ -295,6 +161,7 @@ void print_row(std::string_view name, Timing t, double baseline_ms, Error e) {
 
 int main(int argc, char** argv) {
     bool default_threads = false;
+    int reps = 30;
     [[maybe_unused]] bool allow_debug = false;
     std::string data_base;
     std::filesystem::path png_dir;
@@ -306,10 +173,17 @@ int main(int argc, char** argv) {
             data_base = argv[++i];
         } else if (arg == "--png" && i + 1 < argc) {
             png_dir = argv[++i];
+        } else if (arg == "--reps" && i + 1 < argc) {
+            reps = std::atoi(argv[++i]);
         } else if (arg == "--allow-debug") {
             allow_debug = true;
         } else {
-            std::fprintf(stderr, "usage: %s [default] [--data BASE] [--png DIR] [--allow-debug]\n",
+            reps = 0;
+        }
+        if (reps < 1) {
+            std::fprintf(stderr,
+                         "usage: %s [default] [--data BASE] [--png DIR] [--reps N] "
+                         "[--allow-debug]\n",
                          argv[0]);
             return 2;
         }
@@ -324,6 +198,20 @@ int main(int argc, char** argv) {
     if (!default_threads) {
         cv::setNumThreads(1);
     }
+
+    const auto time_ms = [reps](auto&& run) { return time_runs(reps, run); };
+
+    // prints the row of a variant that has to match the reference on every voxel
+    bool all_exact = true;
+    const auto print_exact_row = [&all_exact](std::string_view name, Timing t, double baseline_ms,
+                                              Error e) {
+        print_row(name, t, baseline_ms, e);
+        if (e.max_abs != 0) {
+            all_exact = false;
+            std::fprintf(stderr, "NOT EXACT: %s (off by up to %d)\n", std::string(name).c_str(),
+                         e.max_abs);
+        }
+    };
 
     Settings s;
     const std::vector<Slice> slices = data_base.empty() ? make_phantom(s) : load_raw(data_base, s);
@@ -348,8 +236,10 @@ int main(int argc, char** argv) {
                 s.source.c_str(), s.width, s.height, s.depth,
                 static_cast<double>(slice_voxels * s.depth) / 1e6, s.shift, s.lo, s.hi, s.gamma);
     std::printf("OpenCV %s, threads: %s; %d timed runs each, median and min shown\n",
-                cv::getVersionString().c_str(), default_threads ? "default" : "1", kReps);
+                cv::getVersionString().c_str(), default_threads ? "default" : "1", reps);
     std::printf("each run processes the whole volume and includes building any lookup table\n");
+    std::printf("input checksum %016" PRIx64 "; compiler %s\n", neuro::checksum(slices),
+                __VERSION__);
     std::printf("errors vs a double-precision reference; \"in head\" = raw voxels >= %d\n",
                 static_cast<int>(s.head_min));
 
@@ -405,6 +295,18 @@ int main(int argc, char** argv) {
         }
     });
 
+    const bool has_lut16 = lut_takes_16_bit();
+    std::vector<cv::Mat> cv_lut16_out(s.depth);
+    Timing cv_lut16{};
+    if (has_lut16) {
+        cv_lut16 = time_ms([&] {
+            std::vector<img::Gray> table = tabulate(display);
+            for (std::size_t z = 0; z < s.depth; ++z) {
+                cv::LUT(wrap(slices[z]), wrap(table), cv_lut16_out[z]);
+            }
+        });
+    }
+
     std::vector<std::vector<std::uint8_t>> raw_zeroed_out(s.depth);
     const Timing raw_zeroed = time_ms([&] {
         const std::vector<img::Gray> table = tabulate(display);
@@ -453,16 +355,22 @@ int main(int argc, char** argv) {
               compare(slices, exact_gamma, s.head_min, mat_voxel(cv_accurate_out)));
     print_row("OpenCV: 8-bit first, then cv::LUT (lossy)", cv_quantized, base,
               compare(slices, exact_gamma, s.head_min, mat_voxel(cv_quantized_out)));
-    print_row("ours: s | (Brightness | WindowGamma)", ours_direct, base,
-              compare(slices, exact_gamma, s.head_min, image_voxel(ours_direct_out)));
-    print_row("ours: same op as a 16-bit table, s | Lookup", ours_lut, base,
-              compare(slices, exact_gamma, s.head_min, image_voxel(ours_lut_out)));
-    print_row("hand-written loop + table, zero-filled out", raw_zeroed, base,
-              compare(slices, exact_gamma, s.head_min,
-                      [&](std::size_t z, std::size_t i) { return raw_zeroed_out[z][i]; }));
-    print_row("hand-written loop + table, uninitialized out", raw_uninit, base,
-              compare(slices, exact_gamma, s.head_min,
-                      [&](std::size_t z, std::size_t i) { return raw_uninit_out[z][i]; }));
+    if (has_lut16) {
+        print_exact_row("OpenCV: same 16-bit table, cv::LUT", cv_lut16, base,
+                        compare(slices, exact_gamma, s.head_min, mat_voxel(cv_lut16_out)));
+    } else {
+        std::printf("  (this OpenCV's cv::LUT has no 16-bit input: variant skipped)\n");
+    }
+    print_exact_row("ours: s | (Brightness | WindowGamma)", ours_direct, base,
+                    compare(slices, exact_gamma, s.head_min, image_voxel(ours_direct_out)));
+    print_exact_row("ours: same op as a 16-bit table, s | Lookup", ours_lut, base,
+                    compare(slices, exact_gamma, s.head_min, image_voxel(ours_lut_out)));
+    print_exact_row("hand-written loop + table, zero-filled out", raw_zeroed, base,
+                    compare(slices, exact_gamma, s.head_min,
+                            [&](std::size_t z, std::size_t i) { return raw_zeroed_out[z][i]; }));
+    print_exact_row("hand-written loop + table, uninitialized out", raw_uninit, base,
+                    compare(slices, exact_gamma, s.head_min,
+                            [&](std::size_t z, std::size_t i) { return raw_uninit_out[z][i]; }));
     std::printf("  (building the 65,536-entry table alone: %.2f ms median)\n",
                 table_only.median_ms);
 
@@ -489,16 +397,31 @@ int main(int argc, char** argv) {
         ours_volume_out = volume | Lookup{table.data()};
     });
 
+    cv::Mat cv_volume_lut16_out;
+    Timing cv_volume_lut16{};
+    if (has_lut16) {
+        cv_volume_lut16 = time_ms([&] {
+            std::vector<img::Gray> table = tabulate(display);
+            cv::LUT(wrap(volume), wrap(table), cv_volume_lut16_out);
+        });
+    }
+
     print_header("same pipeline, whole volume as one image");
     const double vbase = cv_volume.median_ms;
     print_row("OpenCV: 4 calls, float intermediates", cv_volume, vbase,
               compare(slices, exact_gamma, s.head_min, [&](std::size_t z, std::size_t i) {
                   return cv_volume_out.ptr<std::uint8_t>()[z * slice_voxels + i];
               }));
-    print_row("ours: volume | Lookup", ours_volume, vbase,
-              compare(slices, exact_gamma, s.head_min, [&](std::size_t z, std::size_t i) {
-                  return ours_volume_out.data()[z * slice_voxels + i].v();
-              }));
+    if (has_lut16) {
+        print_exact_row("OpenCV: same 16-bit table, cv::LUT", cv_volume_lut16, vbase,
+                        compare(slices, exact_gamma, s.head_min, [&](std::size_t z, std::size_t i) {
+                            return cv_volume_lut16_out.ptr<std::uint8_t>()[z * slice_voxels + i];
+                        }));
+    }
+    print_exact_row("ours: volume | Lookup", ours_volume, vbase,
+                    compare(slices, exact_gamma, s.head_min, [&](std::size_t z, std::size_t i) {
+                        return ours_volume_out.data()[z * slice_voxels + i].v();
+                    }));
 
     // where OpenCV's time goes: each of its 4 calls on the whole volume
     {
@@ -547,10 +470,10 @@ int main(int argc, char** argv) {
     const double lbase = cv_linear.median_ms;
     print_row("OpenCV: 1 call", cv_linear, lbase,
               compare(slices, exact_linear, s.head_min, mat_voxel(cv_linear_out)));
-    print_row("ours: s | (Brightness | WindowLinear)", ours_linear, lbase,
-              compare(slices, exact_linear, s.head_min, image_voxel(ours_linear_out)));
-    print_row("ours: same op as a 16-bit table, s | Lookup", ours_linear_lut, lbase,
-              compare(slices, exact_linear, s.head_min, image_voxel(ours_linear_lut_out)));
+    print_exact_row("ours: s | (Brightness | WindowLinear)", ours_linear, lbase,
+                    compare(slices, exact_linear, s.head_min, image_voxel(ours_linear_out)));
+    print_exact_row("ours: same op as a 16-bit table, s | Lookup", ours_linear_lut, lbase,
+                    compare(slices, exact_linear, s.head_min, image_voxel(ours_linear_lut_out)));
 
-    return 0;
+    return all_exact ? 0 : 1;
 }

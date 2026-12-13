@@ -208,6 +208,71 @@ if(BUILD_TESTING)
 
     gtest_discover_tests(test_gaussian)
 
+    # the neuroimaging benchmark's input and reference check (needs no OpenCV)
+    add_executable(test_neuro_display
+        tests/test_neuro_display.cpp
+    )
+
+    target_include_directories(test_neuro_display PRIVATE benchmarks/neuro)
+    target_link_libraries(test_neuro_display
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
+    )
+
+    gtest_discover_tests(test_neuro_display)
+
+    # memory use of the benchmark's lookup table; the comparison with OpenCV is
+    # only built together with the benchmarks
+    add_executable(test_neuro_memory
+        tests/test_neuro_memory.cpp
+    )
+
+    target_include_directories(test_neuro_memory PRIVATE benchmarks/neuro)
+    target_link_libraries(test_neuro_memory
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
+    )
+
+    if(IMAGE_MANIP_BUILD_BENCHMARKS AND IMAGE_MANIP_BENCH_OPENCV)
+        find_package(OpenCV QUIET COMPONENTS core)
+    endif()
+    if(OpenCV_FOUND)
+        target_include_directories(test_neuro_memory SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
+        target_link_libraries(test_neuro_memory PRIVATE ${OpenCV_LIBS})
+        target_compile_definitions(test_neuro_memory PRIVATE IMAGE_MANIP_HAS_OPENCV=1)
+    else()
+        target_compile_definitions(test_neuro_memory PRIVATE IMAGE_MANIP_HAS_OPENCV=0)
+    endif()
+
+    gtest_discover_tests(test_neuro_memory)
+
+    # the proofs of concept in benchmarks/neuro/poc
+    add_executable(test_neuro_poc
+        tests/test_neuro_poc.cpp
+    )
+
+    target_include_directories(test_neuro_poc PRIVATE benchmarks/neuro benchmarks/neuro/poc)
+    target_link_libraries(test_neuro_poc
+        PRIVATE image-manip image_manip_warnings image_manip_options GTest::gtest_main
+    )
+
+    gtest_discover_tests(test_neuro_poc)
+
+    find_package(ZLIB QUIET)
+    if(ZLIB_FOUND)
+        add_executable(test_neuro_nifti
+            tests/test_neuro_nifti.cpp
+        )
+
+        target_include_directories(test_neuro_nifti PRIVATE benchmarks/neuro/poc)
+        target_link_libraries(test_neuro_nifti
+            PRIVATE image-manip image_manip_warnings image_manip_options ZLIB::ZLIB
+                GTest::gtest_main
+        )
+
+        gtest_discover_tests(test_neuro_nifti)
+    else()
+        message(STATUS "zlib not found: skipping test_neuro_nifti")
+    endif()
+
     # Build the examples and demos
     add_executable(copy_image
         examples/copy_image.cpp
@@ -331,5 +396,26 @@ if(IMAGE_MANIP_BUILD_BENCHMARKS)
         )
     else()
         message(STATUS "OpenCV not found: skipping bench_neuro")
+    endif()
+
+    # Proofs of concept behind the presentation's fixes and next steps
+    add_executable(poc_fixes benchmarks/neuro/poc/poc_fixes.cpp)
+    target_link_libraries(poc_fixes
+        PRIVATE image-manip image_manip_warnings image_manip_options
+    )
+
+    add_executable(pipeline_example benchmarks/neuro/poc/pipeline_example.cpp)
+    target_link_libraries(pipeline_example
+        PRIVATE image-manip image_manip_warnings image_manip_options
+    )
+
+    find_package(ZLIB QUIET)
+    if(ZLIB_FOUND)
+        add_executable(poc_volume benchmarks/neuro/poc/poc_volume.cpp)
+        target_link_libraries(poc_volume
+            PRIVATE image-manip image_manip_warnings image_manip_options ZLIB::ZLIB
+        )
+    else()
+        message(STATUS "zlib not found: skipping poc_volume")
     endif()
 endif()
