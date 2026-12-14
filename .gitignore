@@ -86,3 +86,7 @@ results/
 # Neuroimaging benchmark: scan data and results (see benchmarks/neuro/README.md)
 benchmarks/neuro/data/
 benchmarks/neuro/results/
+
+# Python cache
+__pycache__/
+*.py[cod]
